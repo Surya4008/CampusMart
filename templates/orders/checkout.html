@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Checkout{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h1 class="h3 fw-bold mb-3">Checkout</h1>
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="card shadow-sm"><div class="card-body">
+        <h2 class="h5 mb-3">Shipping details</h2>
+        <form method="post" novalidate>{% csrf_token %}
+          {% include "includes/form_fields.html" %}
+          <button class="btn btn-primary btn-lg w-100" type="submit">Place order</button>
+        </form>
+      </div></div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card shadow-sm"><div class="card-body">
+        <h2 class="h5 mb-3">Order summary</h2>
+        <ul class="list-unstyled">
+          {% for item in items %}
+            <li class="d-flex justify-content-between mb-2"><span>{{ item.product.name }} × {{ item.quantity }}</span><span>₹{{ item.total|floatformat:"2g" }}</span></li>
+          {% endfor %}
+        </ul>
+        <hr>
+        <div class="d-flex justify-content-between fw-bold fs-5"><span>Total</span><span>₹{{ cart_total|floatformat:"2g" }}</span></div>
+        <p class="small text-muted mt-2 mb-0">Payment is arranged on delivery for now. Online UPI payment is on the roadmap.</p>
+      </div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+{% block title %}Log in{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:460px">
+  <div class="card shadow-sm"><div class="card-body p-4">
+    <h1 class="h4 fw-bold mb-3 text-center">Log in to CampusMart</h1>
+    {% if GOOGLE_LOGIN_ENABLED %}
+      <form method="post" action="{% provider_login_url 'google' %}">{% csrf_token %}
+        <button type="submit" class="btn btn-outline-dark w-100 mb-3"><i class="bi bi-google"></i> Continue with College Google Account</button>
+      </form>
+      <div class="text-center text-muted small mb-3">or use your username</div>
+    {% endif %}
+    <form method="post" novalidate>{% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-primary w-100" type="submit">Log in</button>
+    </form>
+    <p class="small text-center mt-3 mb-0">New here? <a href="{% url 'accounts:register' %}">Create an account</a></p>
+  </div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+# systemd unit: keeps Gunicorn running (never use runserver in production).
+# Install: sudo cp deploy/campusmart.service.example /etc/systemd/system/campusmart.service
+#          sudo systemctl daemon-reload && sudo systemctl enable --now campusmart
+[Unit]
+Description=CampusMart (Gunicorn)
+After=network.target
+
+[Service]
+User=campusmart
+Group=campusmart
+WorkingDirectory=/srv/campusmart/app
+EnvironmentFile=/srv/campusmart/app/.env
+ExecStart=/srv/campusmart/app/venv/bin/gunicorn -c gunicorn.conf.py config.wsgi
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

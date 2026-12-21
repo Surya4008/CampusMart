@@ -1,0 +1,4 @@
+<div class="stars small text-warning" aria-label="Rated {{ product.rating }} out of 5">
+  {% for s in product.star_list %}{% if s == "full" %}<i class="bi bi-star-fill"></i>{% elif s == "half" %}<i class="bi bi-star-half"></i>{% else %}<i class="bi bi-star"></i>{% endif %}{% endfor %}
+  <span class="text-muted ms-1">{{ product.rating }}</span>
+</div>

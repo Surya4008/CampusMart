@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.pk }}{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <a href="{% url 'orders:list' %}" class="small"><i class="bi bi-arrow-left"></i> All orders</a>
+  <div class="d-flex flex-wrap align-items-center gap-2 mt-2 mb-3">
+    <h1 class="h3 fw-bold mb-0">Order #{{ order.pk }}</h1>
+    <span class="badge text-bg-{{ order.status_badge }}">{{ order.get_status_display }}</span>
+    <span class="text-muted ms-auto">{{ order.created|date:"d M Y, H:i" }}</span>
+  </div>
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="table-responsive"><table class="table">
+        <thead><tr><th>Item</th><th class="text-end">Unit price</th><th class="text-end">Qty</th><th class="text-end">Total</th></tr></thead>
+        <tbody>
+          {% for item in order.items.all %}
+          <tr>
+            <td>{% if item.product and item.product.is_public %}<a href="{{ item.product.get_absolute_url }}">{{ item.product_name }}</a>{% else %}{{ item.product_name }}{% endif %}</td>
+            <td class="text-end">₹{{ item.unit_price|floatformat:"2g" }}</td>
+            <td class="text-end">{{ item.quantity }}</td>
+            <td class="text-end">₹{{ item.line_total|floatformat:"2g" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="3" class="text-end">Total</th><th class="text-end">₹{{ order.total|floatformat:"2g" }}</th></tr></tfoot>
+      </table></div>
+    </div>
+    <div class="col-lg-4">
+      <div class="card shadow-sm"><div class="card-body">
+        <h2 class="h6 text-uppercase text-muted">Ship to</h2>
+        <p class="mb-0">{{ order.full_name }}<br>{{ order.address }}<br>{{ order.city }} {{ order.postal_code }}<br>{{ order.phone }}<br>{{ order.email }}</p>
+      </div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

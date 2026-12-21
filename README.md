@@ -1,2 +1,130 @@
-A marketplace where verified college students buy and sell new or second-hand textbooks, gadgets and dorm essentials.
-Official items come from the **CampusMart Store**; student listings go through admin moderation before they appear.
+# CampusMart
+
+A marketplace where verified college students buy and sell new or second-hand
+textbooks, gadgets and dorm essentials. Official items come from the
+**CampusMart Store**; student listings go through admin moderation before
+they appear.
+
+Built with Python 3.13, Django 6, django-allauth 65 (Google OAuth), Bootstrap
+5.3 (vendored, no CDN), Pillow, Gunicorn and WhiteNoise.
+
+## Quick start (development)
+
+```bash
+./setup.sh                       # venv, install, .env, migrate, collectstatic
+source venv/bin/activate
+# For local development set DJANGO_DEBUG=true in .env
+python manage.py createsuperuser
+python manage.py seed_demo       # demo categories, products, Pillow images
+python manage.py runserver       # development only
+```
+
+Open http://127.0.0.1:8000/ and the admin at http://127.0.0.1:8000/admin/.
+
+## Run the tests
+
+```bash
+python manage.py test            # 181 tests
+```
+
+## Project layout
+
+| App        | What it does |
+|------------|--------------|
+| `config/`  | Settings (all from environment variables), root URLs, WSGI |
+| `store/`   | Categories, products, storefront pages, search, seller dashboard, public seller pages, seed command |
+| `cart/`    | Session-backed cart (no DB tables) and the navbar badge |
+| `orders/`  | Checkout (one DB transaction), order history, order admin |
+| `accounts/`| Username/password auth, Google domain gate, roster command |
+| `templates/`, `static/` | Bootstrap templates, CSS, JS, vendored Bootstrap + Icons |
+| `deploy/`  | Caddyfile and systemd unit examples |
+
+## Key URLs
+
+| URL | Page |
+|-----|------|
+| `/` | Home: hero, category strip, Featured, Latest |
+| `/category/<slug>/`, `/product/<slug>/`, `/search/?q=` | Catalog |
+| `/cart/`, `/orders/checkout/`, `/orders/`, `/orders/<id>/` | Buying |
+| `/seller/`, `/seller/orders/`, `/seller/products/new/` | Seller dashboard |
+| `/seller/<username>/` | Public seller page (route is last, after the fixed `/seller/...` routes) |
+| `/auth/login/`, `/auth/register/`, `/auth/logout/` (POST) | Classic auth |
+| `/accounts/google/login/` | Google sign-in (allauth) |
+| `/privacy/` | Privacy policy (needed for the Google consent screen) |
+| `/admin/` | Django Admin control centre |
+
+## Moderation rules
+
+* `seller = None` → official store product, approved automatically.
+* Student listings start **Pending**. Admins approve or reject in
+  *Admin → Products* (bulk actions or the status field). Rejected listings show
+  the `rejected_reason` to the seller.
+* Home, category, search, seller pages and the cart only show **approved and
+  available** products. Owners (and staff) can preview pending/rejected
+  listings with a banner; everyone else gets 404.
+* Editing a listing sends it back to Pending.
+* Sellers can only edit/delete their own listings (404 otherwise) and cannot
+  buy their own items.
+
+## Management commands
+
+```bash
+python manage.py seed_demo [--no-students] [--no-images]
+python manage.py create_student_accounts roster.csv --domain klu.ac.in \
+        --output student_credentials.csv [--reset-existing]
+```
+
+The roster is one roll number per line (or the first CSV column; a `roll`
+header is skipped). Each student gets `username=<roll>`,
+`email=<roll>@<domain>` and a random 14-character password. Re-running skips
+existing accounts. The credentials CSV is created with `600` permissions:
+hand it out securely and delete it afterwards.
+
+## Configuration (`.env`)
+
+See `.env.example`. Important values:
+
+* `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `ALLOWED_HOSTS`
+* `CSRF_TRUSTED_ORIGINS=https://campusmart.example.edu`: required behind
+  HTTPS/Caddy, otherwise every form POST returns 403.
+* `DB_ENGINE` (`sqlite`, `mysql`, `postgresql`) and `DB_NAME`, `DB_USER`,
+  `DB_PASSWORD`, `DB_HOST`, `DB_PORT`. For MariaDB/MySQL install with
+  `REQS=requirements-mysql.txt ./setup.sh`; for PostgreSQL use
+  `requirements-postgres.txt`.
+* `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
+  `GOOGLE_ALLOWED_DOMAINS` (`klu.ac.in`, or `*.ac.in` for any subdomain).
+  **Empty means nobody can sign in with Google** (fails closed). The Google
+  button only appears once the client ID and secret are set.
+
+## Google OAuth setup (Google Cloud Console)
+
+1. APIs & Services → Credentials → Create OAuth client ID → *Web application*.
+2. Authorised redirect URI: `https://<your-domain>/accounts/google/login/callback/`
+3. OAuth consent screen: add the privacy policy URL
+   `https://<your-domain>/privacy/`, then **publish** the app or add test users.
+4. Put the client ID/secret and allowed domains in `.env`, restart Gunicorn.
+
+Usernames for Google users come from the e-mail local part
+(`21cs042@klu.ac.in` → `21cs042`, with a number added on clashes). Unverified
+Google e-mails are refused, and the domain check runs on every login, so
+removing a domain locks out its returning users too.
+
+## Production
+
+```bash
+./setup.sh                                  # install → migrate → collectstatic
+gunicorn -c gunicorn.conf.py config.wsgi    # never runserver in production
+```
+
+* Use `deploy/campusmart.service.example` (systemd) to keep Gunicorn running.
+* Use `deploy/Caddyfile.example`: Caddy handles HTTPS, serves `/media/`, and
+  proxies everything else to Gunicorn. WhiteNoise serves compressed, hashed
+  static files.
+* With `DJANGO_DEBUG=false`, secure cookies and the proxy SSL header are on.
+  Set `SECURE_HSTS_SECONDS` once HTTPS works.
+
+## Roadmap
+
+DRF API for a mobile app, PostgreSQL with pooling, Redis for sessions, carts and
+Celery, Elasticsearch search, UPI payments, buyer–seller chat, reviews on
+completed orders, e-mail notifications, per-college tenancy, and a CDN for images.

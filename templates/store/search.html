@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h1 class="h4 fw-bold mb-3">
+    {% if query %}Results for “{{ query }}”{% else %}Search{% endif %}
+    {% if category %}<small class="text-muted">in {{ category.name }}</small>{% endif %}
+  </h1>
+  {% if query or category %}
+    <p class="text-muted small">{{ page.paginator.count }} item{{ page.paginator.count|pluralize }} found</p>
+    {% include "includes/product_grid.html" with products=page.object_list empty_text="No products matched your search." %}
+    {% include "includes/pagination.html" %}
+  {% else %}
+    <p class="text-muted">Type something in the search bar to find products.</p>
+  {% endif %}
+</div>
+{% endblock %}

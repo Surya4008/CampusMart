@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Seller dashboard{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  {% include "seller/_tabs.html" %}
+  <div class="row row-cols-2 row-cols-md-5 g-3 mb-4">
+    <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Listings</div><div class="fs-3 fw-bold">{{ stats.total }}</div></div></div></div>
+    <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Live</div><div class="fs-3 fw-bold text-success">{{ stats.approved }}</div></div></div></div>
+    <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Pending</div><div class="fs-3 fw-bold text-warning">{{ stats.pending }}</div></div></div></div>
+    <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Rejected</div><div class="fs-3 fw-bold text-danger">{{ stats.rejected }}</div></div></div></div>
+    <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Sales</div><div class="fs-5 fw-bold">₹{{ sales.revenue|default:0|floatformat:"2g" }}</div></div></div></div>
+  </div>
+  {% if listings %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Item</th><th>Category</th><th class="text-end">Price</th><th class="text-end">Stock</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for p in listings %}
+        <tr>
+          <td><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></td>
+          <td>{{ p.category.name }}</td>
+          <td class="text-end">₹{{ p.price|floatformat:"2g" }}</td>
+          <td class="text-end">{{ p.stock }}</td>
+          <td>
+            {% if p.status == "approved" %}<span class="badge text-bg-success">Live</span>
+            {% elif p.status == "pending" %}<span class="badge text-bg-warning">Pending review</span>
+            {% else %}<span class="badge text-bg-danger">Rejected</span>{% if p.rejected_reason %}<div class="small text-danger">{{ p.rejected_reason }}</div>{% endif %}{% endif %}
+            {% if not p.available %}<span class="badge text-bg-secondary">Hidden</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'seller:product_edit' p.pk %}" aria-label="Edit {{ p.name }}"><i class="bi bi-pencil"></i></a>
+            <a class="btn btn-sm btn-outline-danger" href="{% url 'seller:product_delete' p.pk %}" aria-label="Delete {{ p.name }}"><i class="bi bi-trash"></i></a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="text-center py-5"><p class="text-muted">You haven't listed anything yet.</p><a class="btn btn-primary" href="{% url 'seller:product_create' %}">List your first item</a></div>
+  {% endif %}
+</div>
+{% endblock %}

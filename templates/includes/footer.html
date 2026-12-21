@@ -1,0 +1,27 @@
+<footer class="cm-footer mt-5 pt-5 pb-4">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-md-4">
+        <h5 class="fw-bold">Campus<span class="text-primary">Mart</span></h5>
+        <p class="small text-white-50">Buy and sell new or second-hand textbooks, gadgets and dorm essentials with verified members of your college.</p>
+      </div>
+      <div class="col-6 col-md-4">
+        <h6 class="text-uppercase small fw-bold">Useful links</h6>
+        <ul class="list-unstyled small">
+          <li><a href="{% url 'store:home' %}">Home</a></li>
+          <li><a href="{% url 'seller:product_create' %}">Sell an item</a></li>
+          <li><a href="{% url 'orders:list' %}">My orders</a></li>
+          <li><a href="{% url 'cart:detail' %}">Cart</a></li>
+          <li><a href="{% url 'store:privacy' %}">Privacy policy</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-md-4">
+        <h6 class="text-uppercase small fw-bold">Contact</h6>
+        <p class="small mb-1"><i class="bi bi-envelope"></i> <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a></p>
+        <p class="small"><i class="bi bi-geo-alt"></i> {{ CAMPUS_ADDRESS }}</p>
+      </div>
+    </div>
+    <hr class="border-secondary">
+    <p class="small text-white-50 mb-0 text-center">&copy; {% now "Y" %} CampusMart · <a href="{% url 'store:privacy' %}">Privacy policy</a></p>
+  </div>
+</footer>

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}Sell an item{% else %}Edit {{ product.name }}{% endif %}{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:720px">
+  <h1 class="h3 fw-bold mb-3">{% if is_new %}Sell an item{% else %}Edit listing{% endif %}</h1>
+  <div class="alert alert-info small"><i class="bi bi-info-circle"></i> {% if is_new %}New listings{% else %}Edited listings{% endif %} are reviewed by an admin before they appear in the store.</div>
+  <div class="card shadow-sm"><div class="card-body">
+    <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" type="submit">{% if is_new %}Submit for approval{% else %}Save and resubmit{% endif %}</button>
+        <a class="btn btn-outline-secondary" href="{% url 'seller:dashboard' %}">Cancel</a>
+      </div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ category.name }}{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <nav aria-label="breadcrumb"><ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'store:home' %}">Home</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ category.name }}</li>
+  </ol></nav>
+  <h1 class="h3 fw-bold mb-3">{{ category.name }}</h1>
+  {% include "includes/product_grid.html" with products=page.object_list empty_text="No items in this category yet." %}
+  {% include "includes/pagination.html" %}
+</div>
+{% endblock %}

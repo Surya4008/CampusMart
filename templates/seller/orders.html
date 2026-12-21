@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Seller orders{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  {% include "seller/_tabs.html" %}
+  {% if items %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Order</th><th>Date</th><th>Buyer</th><th>Item</th><th class="text-end">Qty</th><th class="text-end">Line total</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr>
+          <td>#{{ item.order.pk }}</td>
+          <td class="text-nowrap">{{ item.order.created|date:"d M Y" }}</td>
+          <td>{{ item.order.full_name }}<div class="small text-muted">@{{ item.order.user.username }} · {{ item.order.phone }}</div></td>
+          <td>{{ item.product_name }}</td>
+          <td class="text-end">{{ item.quantity }}</td>
+          <td class="text-end">₹{{ item.line_total|floatformat:"2g" }}</td>
+          <td><span class="badge text-bg-{{ item.order.status_badge }}">{{ item.order.get_status_display }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="text-muted">No one has bought your items yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

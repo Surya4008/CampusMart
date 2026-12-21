@@ -1,0 +1,14 @@
+# Caddy terminates HTTPS, serves uploaded media, and proxies the rest to
+# Gunicorn. Static files are served by WhiteNoise inside Django.
+campusmart.example.edu {
+    encode zstd gzip
+
+    handle_path /media/* {
+        root * /srv/campusmart/media
+        file_server
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:8000
+    }
+}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Your cart{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h1 class="h3 fw-bold mb-3"><i class="bi bi-cart3"></i> Your cart</h1>
+  {% if items %}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="list-group shadow-sm">
+        {% for item in items %}{% with product=item.product %}
+        <div class="list-group-item py-3">
+          <div class="row align-items-center g-3">
+            <div class="col-3 col-md-2">
+              {% if product.image %}<img src="{{ product.image.url }}" alt="" class="img-fluid rounded">{% else %}<div class="ratio ratio-1x1 bg-light rounded"></div>{% endif %}
+            </div>
+            <div class="col-9 col-md-4">
+              <a href="{{ product.get_absolute_url }}" class="fw-semibold text-reset">{{ product.name }}</a>
+              <div class="small text-muted">₹{{ item.price|floatformat:"2g" }} each</div>
+            </div>
+            <div class="col-7 col-md-3">
+              <form method="post" action="{% url 'cart:update' product.pk %}" class="d-flex gap-1">{% csrf_token %}
+                <label class="visually-hidden" for="q{{ product.pk }}">Quantity</label>
+                <input id="q{{ product.pk }}" type="number" name="quantity" min="0" max="{{ product.stock }}" value="{{ item.quantity }}" class="form-control form-control-sm" style="width:4.5rem">
+                <button class="btn btn-sm btn-outline-secondary" type="submit">Update</button>
+              </form>
+            </div>
+            <div class="col-5 col-md-3 text-end">
+              <div class="fw-bold">₹{{ item.total|floatformat:"2g" }}</div>
+              <form method="post" action="{% url 'cart:remove' product.pk %}">{% csrf_token %}
+                <button class="btn btn-link btn-sm text-danger p-0" type="submit"><i class="bi bi-trash"></i> Remove</button>
+              </form>
+            </div>
+          </div>
+        </div>
+        {% endwith %}{% endfor %}
+      </div>
+      <form method="post" action="{% url 'cart:clear' %}" class="mt-2">{% csrf_token %}
+        <button class="btn btn-sm btn-outline-danger" type="submit">Clear cart</button>
+      </form>
+    </div>
+    <div class="col-lg-4">
+      <div class="card shadow-sm"><div class="card-body">
+        <h2 class="h5">Summary</h2>
+        <div class="d-flex justify-content-between"><span>Items</span><span>{{ cart_count }}</span></div>
+        <div class="d-flex justify-content-between fw-bold fs-5 mt-2"><span>Total</span><span data-testid="cart-total">₹{{ cart_total|floatformat:"2g" }}</span></div>
+        <a href="{% url 'orders:checkout' %}" class="btn btn-primary w-100 mt-3">Proceed to checkout</a>
+      </div></div>
+    </div>
+  </div>
+  {% else %}
+    <div class="text-center py-5">
+      <i class="bi bi-cart-x display-3 text-muted"></i>
+      <p class="mt-3">Your cart is empty.</p>
+      <a href="{% url 'store:home' %}" class="btn btn-primary">Browse products</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

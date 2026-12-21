@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}My orders{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h1 class="h3 fw-bold mb-3"><i class="bi bi-bag"></i> My orders</h1>
+  {% if orders %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Order #</th><th>Date</th><th>Items</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for order in orders %}
+        <tr>
+          <td><a href="{{ order.get_absolute_url }}">#{{ order.pk }}</a></td>
+          <td class="text-nowrap">{{ order.created|date:"d M Y" }}</td>
+          <td>{% for item in order.items.all %}{{ item.product_name }} × {{ item.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+          <td class="text-end text-nowrap">₹{{ order.total|floatformat:"2g" }}</td>
+          <td><span class="badge text-bg-{{ order.status_badge }}">{{ order.get_status_display }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="text-muted">You haven't placed any orders yet. <a href="{% url 'store:home' %}">Start shopping</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

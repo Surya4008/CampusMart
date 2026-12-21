@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  {% if not product.is_public %}
+    <div class="alert {% if product.status == 'rejected' %}alert-danger{% else %}alert-warning{% endif %}" data-testid="preview-banner">
+      <i class="bi bi-eye"></i> <strong>Preview only.</strong>
+      {% if product.status == "pending" %}This listing is waiting for admin approval and is not visible to other students yet.
+      {% elif product.status == "rejected" %}This listing was rejected{% if product.rejected_reason %}: {{ product.rejected_reason }}{% else %}.{% endif %} Edit it to resubmit.
+      {% else %}This listing is currently hidden from the store.{% endif %}
+    </div>
+  {% endif %}
+  <nav aria-label="breadcrumb"><ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'store:home' %}">Home</a></li>
+    <li class="breadcrumb-item"><a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ product.name }}</li>
+  </ol></nav>
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="ratio ratio-1x1 bg-light rounded overflow-hidden border">
+        {% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}" class="object-fit-cover">{% else %}<span class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image display-1"></i></span>{% endif %}
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="mb-2">
+        {% if product.is_official %}<span class="badge text-bg-primary"><i class="bi bi-patch-check-fill"></i> CampusMart Store</span>
+        {% else %}<span class="text-muted">Sold by <a href="{% url 'seller:profile' product.seller.username %}">{{ product.seller.username }}</a> (student)</span>{% endif %}
+      </div>
+      <h1 class="h2 fw-bold">{{ product.name }}</h1>
+      {% include "includes/stars.html" %}
+      <p class="display-6 fw-bold my-3">₹{{ product.price|floatformat:"2g" }}</p>
+      <p class="mb-2">
+        {% if product.stock_status == "out" %}<span class="badge text-bg-secondary">Out of stock</span>
+        {% elif product.stock_status == "low" %}<span class="badge text-bg-warning">Only {{ product.stock }} left</span>
+        {% else %}<span class="badge text-bg-success">In stock</span>{% endif %}
+      </p>
+      <div class="mb-4" style="white-space: pre-line">{{ product.description }}</div>
+      {% if is_owner %}
+        <a class="btn btn-outline-primary" href="{% url 'seller:product_edit' product.pk %}"><i class="bi bi-pencil"></i> Edit listing</a>
+      {% elif product.is_public and product.in_stock %}
+        <form method="post" action="{% url 'cart:add' product.pk %}" class="row g-2 align-items-center js-add-to-cart">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <div class="col-auto"><label for="qty" class="visually-hidden">Quantity</label>
+            <input id="qty" type="number" name="quantity" value="1" min="1" max="{{ product.stock }}" class="form-control" style="width:6rem"></div>
+          <div class="col-auto"><button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-cart-plus"></i> Add to cart</button></div>
+        </form>
+      {% endif %}
+      <p class="small text-muted mt-3">Category: <a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></p>
+    </div>
+  </div>
+  {% if related %}
+    <h2 class="h5 fw-bold mt-5 mb-3">More in {{ product.category.name }}</h2>
+    {% include "includes/product_grid.html" with products=related %}
+  {% endif %}
+</div>
+{% endblock %}

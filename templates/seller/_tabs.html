@@ -1,0 +1,9 @@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="h3 fw-bold mb-0 me-auto"><i class="bi bi-shop"></i> Seller dashboard</h1>
+  <a href="{% url 'seller:profile' user.username %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-person"></i> Public page</a>
+  <a href="{% url 'seller:product_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New listing</a>
+</div>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link {% if tab == 'listings' %}active{% endif %}" href="{% url 'seller:dashboard' %}">My listings</a></li>
+  <li class="nav-item"><a class="nav-link {% if tab == 'orders' %}active{% endif %}" href="{% url 'seller:orders' %}">Orders</a></li>
+</ul>

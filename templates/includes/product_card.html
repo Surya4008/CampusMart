@@ -1,0 +1,33 @@
+{% load static %}
+<div class="card h-100 product-card shadow-sm">
+  <a href="{{ product.get_absolute_url }}" class="ratio ratio-1x1 bg-light d-block">
+    {% if product.image %}
+      <img src="{{ product.image.url }}" class="card-img-top object-fit-cover" alt="{{ product.name }}" loading="lazy">
+    {% else %}
+      <span class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image fs-1"></i></span>
+    {% endif %}
+  </a>
+  <div class="card-body d-flex flex-column">
+    <div class="small mb-1">
+      {% if product.is_official %}
+        <span class="badge text-bg-primary"><i class="bi bi-patch-check-fill"></i> CampusMart Store</span>
+      {% else %}
+        <span class="text-muted">by <a href="{% url 'seller:profile' product.seller.username %}">{{ product.seller.username }}</a></span>
+      {% endif %}
+    </div>
+    <h3 class="h6 card-title mb-1"><a href="{{ product.get_absolute_url }}" class="stretched-link-off text-reset text-decoration-none">{{ product.name }}</a></h3>
+    {% include "includes/stars.html" %}
+    <div class="mt-auto d-flex align-items-center justify-content-between pt-2">
+      <span class="fw-bold fs-5">₹{{ product.price|floatformat:"2g" }}</span>
+      {% if product.in_stock %}
+        <form method="post" action="{% url 'cart:add' product.pk %}" class="js-add-to-cart">{% csrf_token %}
+          <input type="hidden" name="quantity" value="1">
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="btn btn-sm btn-primary" type="submit" aria-label="Add {{ product.name }} to cart"><i class="bi bi-cart-plus"></i> Add</button>
+        </form>
+      {% else %}
+        <span class="badge text-bg-secondary">Out of stock</span>
+      {% endif %}
+    </div>
+  </div>
+</div>

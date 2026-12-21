@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ product.name }}{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:560px">
+  <div class="card border-danger"><div class="card-body">
+    <h1 class="h4">Delete “{{ product.name }}”?</h1>
+    <p>This removes the listing permanently. Past orders keep their record of the item.</p>
+    <form method="post">{% csrf_token %}
+      <button class="btn btn-danger" type="submit">Yes, delete</button>
+      <a class="btn btn-outline-secondary" href="{% url 'seller:dashboard' %}">Cancel</a>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

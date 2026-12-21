@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Privacy policy{% endblock %}
+{% block content %}
+<div class="container mt-4 cm-prose">
+  <h1 class="fw-bold">Privacy policy</h1>
+  <p class="text-muted">This policy explains what CampusMart collects and why.</p>
+  <h2 class="h5 mt-4">Information we collect</h2>
+  <ul>
+    <li><strong>Account details:</strong> username, name and college e-mail address. If you sign in with your college Google account we receive your name, e-mail address and Google account ID from Google. We do not receive or store your Google password.</li>
+    <li><strong>Orders:</strong> the shipping name, e-mail, address, city, postal code and phone number you enter at checkout, plus what you ordered.</li>
+    <li><strong>Listings:</strong> product details and photos you upload as a seller.</li>
+    <li><strong>Technical data:</strong> a session cookie that keeps you logged in and remembers your cart, and a CSRF cookie that protects forms.</li>
+  </ul>
+  <h2 class="h5 mt-4">How we use it</h2>
+  <p>Only to run the marketplace: verifying that you are a member of the college, showing your listings, processing and delivering orders, and letting sellers see the buyer name and shipping details for items they sold. We do not sell your data or use it for advertising.</p>
+  <h2 class="h5 mt-4">Google sign-in</h2>
+  <p>Google sign-in requests only the <code>email</code> and <code>profile</code> scopes and is limited to approved college domains. You can revoke access at any time from your Google Account's security settings.</p>
+  <h2 class="h5 mt-4">Retention and your choices</h2>
+  <p>Order records are kept for accounting. You can ask us to correct or delete your account by writing to <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>.</p>
+  <h2 class="h5 mt-4">Contact</h2>
+  <p>{{ CAMPUS_ADDRESS }} · <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a></p>
+</div>
+{% endblock %}
