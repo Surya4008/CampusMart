@@ -7,6 +7,8 @@ variables come from a `.env` file in the project root (see `.env.example`).
 Nothing secret is hardcoded here.
 """
 
+import base64
+import hashlib
 import os
 import secrets
 import sys
@@ -80,6 +82,7 @@ INSTALLED_APPS = [
     "store",
     "cart",
     "orders",
+    "chat",
 ]
 
 MIDDLEWARE = [
@@ -108,6 +111,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "store.context_processors.site",
                 "cart.context_processors.cart",
+                "chat.context_processors.chat",
             ],
         },
     },
@@ -182,6 +186,12 @@ SOCIALACCOUNT_AUTO_SIGNUP = True
 SOCIALACCOUNT_LOGIN_ON_GET = False  # Login starts with a CSRF-protected POST.
 SOCIALACCOUNT_ADAPTER = "accounts.adapters.CollegeSocialAccountAdapter"
 SOCIALACCOUNT_STORE_TOKENS = False
+# If the Google e-mail already belongs to a local account, log in to it and link
+# Google. Only e-mails verified by Google match. allauth then removes a password
+# set before the e-mail was verified, so whoever registered someone else's
+# address can't keep using the account.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
 GOOGLE_OAUTH_CLIENT_ID = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "")
@@ -212,6 +222,29 @@ SOCIALACCOUNT_PROVIDERS = {
 
 # Domain used by the roster command for generated e-mail addresses.
 STUDENT_EMAIL_DOMAIN = os.environ.get("STUDENT_EMAIL_DOMAIN", "college.edu")
+
+# Domains allowed to register with a username and password. Same rules as the
+# Google gate; falls back to STUDENT_EMAIL_DOMAIN if that list is empty.
+REGISTRATION_ALLOWED_DOMAINS = GOOGLE_ALLOWED_DOMAINS or [STUDENT_EMAIL_DOMAIN]
+
+# ---------------------------------------------------------------------------
+# E-mail (password reset). Without EMAIL_HOST, messages are printed in the
+# terminal running the server instead of being sent.
+# ---------------------------------------------------------------------------
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 10
+EMAIL_BACKEND = (
+    "django.core.mail.backends.smtp.EmailBackend"
+    if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
+DEFAULT_FROM_EMAIL = (
+    os.environ.get("DEFAULT_FROM_EMAIL") or EMAIL_HOST_USER or "webmaster@localhost"
+)
 
 # ---------------------------------------------------------------------------
 # Internationalisation
@@ -246,10 +279,25 @@ STORAGES = {
 # Site details (shown in the footer and privacy policy)
 # ---------------------------------------------------------------------------
 SITE_NAME = "CampusMart"
-CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "support@campusmart.example")
+# Blank hides every e-mail link on the site.
+CONTACT_EMAIL = os.environ.get("CAMPUSMART_CONTACT_EMAIL", "").strip()
 CAMPUS_ADDRESS = os.environ.get(
     "CAMPUS_ADDRESS", "Student Activity Centre, Main Campus"
 )
+
+# Chat: keys that encrypt stored messages (first encrypts, all decrypt).
+CHAT_ENCRYPTION_KEYS = env_list("CHAT_ENCRYPTION_KEY")
+if not CHAT_ENCRYPTION_KEYS:
+    if not (DEBUG or TESTING):
+        raise ImproperlyConfigured(
+            "CHAT_ENCRYPTION_KEY must be set (see .env.example)."
+        )
+    # Development only: a key derived from SECRET_KEY.
+    CHAT_ENCRYPTION_KEYS = [
+        base64.urlsafe_b64encode(
+            hashlib.sha256(b"campusmart-chat" + SECRET_KEY.encode()).digest()
+        ).decode()
+    ]
 
 # Cart
 CART_SESSION_KEY = "cart"

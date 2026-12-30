@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}FAQs{% endblock %}
+{% block content %}
+<div class="container mt-4 cm-prose">
+  <h1 class="fw-bold">FAQs</h1>
+  <h2 class="h5 mt-4">Who can sign up?</h2>
+  <p>Anyone with an approved college e-mail address.</p>
+  <h2 class="h5 mt-4">Why can't I see my listing in the shop?</h2>
+  <p>New and edited listings wait for admin approval. You can check the status in your <a href="{% url 'seller:dashboard' %}">seller dashboard</a>.</p>
+  <h2 class="h5 mt-4">How do I pay?</h2>
+  <p>Payment is arranged on delivery. Online payment isn't available yet.</p>
+  <h2 class="h5 mt-4">How do I cancel an order?</h2>
+  <p>See <a href="{% url 'store:terms' %}#cancellations">order cancellation</a>.</p>
+  <h2 class="h5 mt-4">I forgot my password. What now?</h2>
+  <p><a href="{% url 'accounts:password_reset' %}">Request a reset link</a>. If you signed up with Google, use the Google button to log in.</p>
+</div>
+{% endblock %}

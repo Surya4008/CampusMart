@@ -7,7 +7,9 @@ from .models import Category, Product
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ["name", "slug", "product_count"]
+    list_display = ["name", "slug", "is_active", "product_count"]
+    list_editable = ["is_active"]
+    list_filter = ["is_active"]
     search_fields = ["name"]
     prepopulated_fields = {"slug": ("name",)}
 
@@ -56,12 +58,13 @@ class OwnerFilter(admin.SimpleListFilter):
 class ProductAdmin(admin.ModelAdmin):
     list_display = [
         "thumbnail", "name", "category", "seller_display", "price", "stock",
-        "stock_badge", "available", "is_featured", "status",
+        "stock_badge", "available", "is_featured", "status", "condition", "location",
+        "created",
     ]
     list_display_links = ["thumbnail", "name"]
     list_editable = ["price", "stock", "available", "is_featured"]
     list_filter = ["status", OwnerFilter, StockStatusFilter, "available",
-                   "is_featured", "category"]
+                   "is_featured", "condition", "category"]
     list_select_related = ["category", "seller"]
     search_fields = ["name", "description", "seller__username"]
     prepopulated_fields = {"slug": ("name",)}
@@ -73,8 +76,9 @@ class ProductAdmin(admin.ModelAdmin):
         "make_available", "make_unavailable",
     ]
     fieldsets = [
-        (None, {"fields": ["name", "slug", "category", "seller", "description"]}),
-        ("Pricing & stock", {"fields": ["price", "stock", "rating"]}),
+        (None, {"fields": ["name", "slug", "category", "seller", "description",
+                           "condition", "location"]}),
+        ("Pricing & stock", {"fields": ["price", "stock"]}),
         ("Image", {"fields": ["image", "image_preview"]}),
         ("Visibility", {"fields": ["available", "is_featured", "status",
                                    "rejected_reason"]}),

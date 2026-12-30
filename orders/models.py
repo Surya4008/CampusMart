@@ -3,8 +3,13 @@
 from decimal import Decimal
 
 from django.conf import settings
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, models, transaction
+from django.db.models import F
 from django.urls import reverse
+from django.utils import timezone
+
+from .numbers import generate_order_number
 
 
 class Order(models.Model):
@@ -15,6 +20,10 @@ class Order(models.Model):
         DELIVERED = "delivered", "Delivered"
         CANCELLED = "cancelled", "Cancelled"
 
+    # What customers see and use in URLs; the database id stays internal.
+    number = models.CharField(
+        "order number", max_length=20, unique=True, editable=False
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, related_name="orders", on_delete=models.CASCADE
     )
@@ -35,10 +44,71 @@ class Order(models.Model):
         ordering = ["-created"]
 
     def __str__(self):
-        return f"Order #{self.pk}"
+        return f"Order {self.number}"
 
     def get_absolute_url(self):
-        return reverse("orders:detail", args=[self.pk])
+        return reverse("orders:detail", args=[self.number])
+
+    def save(self, *args, **kwargs):
+        """Return stock on cancellation; take it again if un-cancelled."""
+        if self._state.adding and not self.number:
+            return self._save_with_new_number(*args, **kwargs)
+        fields = kwargs.get("update_fields")
+        if self._state.adding or (fields is not None and "status" not in fields):
+            return super().save(*args, **kwargs)
+        with transaction.atomic():
+            # Lock the row so two simultaneous saves can't restock twice.
+            previous = (
+                Order.objects.select_for_update()
+                .filter(pk=self.pk)
+                .values_list("status", flat=True)
+                .first()
+            )
+            was_cancelled = previous == self.Status.CANCELLED
+            is_cancelled = self.status == self.Status.CANCELLED
+            if previous is not None and was_cancelled != is_cancelled:
+                self._move_stock(restore=is_cancelled)
+            return super().save(*args, **kwargs)
+
+    def _save_with_new_number(self, *args, **kwargs):
+        for _ in range(10):
+            self.number = generate_order_number(timezone.localdate())
+            try:
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                # Retry only if the number was taken; other errors are real.
+                if not Order.objects.filter(number=self.number).exists():
+                    raise
+        raise RuntimeError("Could not generate a unique order number.")
+
+    def _move_stock(self, restore):
+        from store.models import Product
+
+        for item in self.items.filter(product__isnull=False):
+            products = Product.objects.filter(pk=item.product_id)
+            if restore:
+                products.update(stock=F("stock") + item.quantity)
+            elif not products.filter(stock__gte=item.quantity).update(
+                stock=F("stock") - item.quantity
+            ):
+                raise ValidationError(self._no_stock_message(item))
+
+    @staticmethod
+    def _no_stock_message(item):
+        return f"Can't reopen this order: not enough “{item.product_name}” in stock."
+
+    def clean(self):
+        """Show a form error in the admin when an order can't be reopened."""
+        super().clean()
+        if self.pk is None or self.status == self.Status.CANCELLED:
+            return
+        if Order.objects.filter(pk=self.pk, status=self.Status.CANCELLED).exists():
+            for item in self.items.filter(product__isnull=False).select_related(
+                "product"
+            ):
+                if item.product.stock < item.quantity:
+                    raise ValidationError(self._no_stock_message(item))
 
     def recalculate_total(self):
         self.total = sum((item.line_total for item in self.items.all()), Decimal("0"))

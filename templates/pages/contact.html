@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Contact us{% endblock %}
+{% block content %}
+<div class="container mt-4 cm-prose">
+  <h1 class="fw-bold">Contact us</h1>
+  {% if CONTACT_EMAIL %}<p><i class="bi bi-envelope"></i> {% include "includes/contact_email.html" %}</p>{% endif %}
+  <p><i class="bi bi-geo-alt"></i> {{ CAMPUS_ADDRESS }}</p>
+  <h2 class="h5 mt-4" id="report">Report an issue</h2>
+  <p>For a problem with an order, tell us the order number and what went wrong. To report a listing, send us its link.</p>
+</div>
+{% endblock %}

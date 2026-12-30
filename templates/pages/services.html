@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% block content %}
+<div class="container mt-4 cm-prose">
+  <h1 class="fw-bold">How it works</h1>
+  <h2 class="h5 mt-4">Buying</h2>
+  <ol>
+    <li>Browse the <a href="{% url 'store:shop' %}">shop</a> or search for what you need.</li>
+    <li>Add items to your cart, log in and enter your delivery details.</li>
+    <li>Payment is arranged on delivery. Follow the status under <a href="{% url 'orders:list' %}">My orders</a>.</li>
+  </ol>
+  <h2 class="h5 mt-4">Selling</h2>
+  <ol>
+    <li><a href="{% url 'seller:product_create' %}">List your item</a> with its condition, a description, location and price.</li>
+    <li>An admin reviews it. Once approved, it appears in the shop.</li>
+    <li>See your sales and buyers' delivery details in the <a href="{% url 'seller:dashboard' %}">seller dashboard</a>.</li>
+  </ol>
+</div>
+{% endblock %}

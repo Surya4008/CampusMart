@@ -1,5 +1,6 @@
 from django.test import TestCase
 from django.urls import resolve, reverse
+from django.utils import timezone
 from PIL import Image
 
 from orders.models import Order, OrderItem
@@ -11,9 +12,10 @@ from .factories import image_file, make_category, make_product, make_user
 def listing_data(category=None, **extra):
     data = {
         "category": category.pk if category else "",
-        "new_category": "",
         "name": "Used Drafter",
         "description": "Barely used",
+        "location": "Hostel B",
+        "condition": "good",
         "price": "350.00",
         "stock": "1",
     }
@@ -87,26 +89,63 @@ class ListingCreateTests(TestCase):
         r = self.client.post(reverse("seller:product_create"), listing_data())
         self.assertEqual(r.status_code, 200)
         self.assertFormError(r.context["form"], "category",
-                             "Choose a category or create a new one.")
+                             "This field is required.")
 
-    def test_new_category_created_and_visible(self):
-        self.client.post(reverse("seller:product_create"),
-                         listing_data(new_category="Lab Coats"))
-        cat = Category.objects.get(slug="lab-coats")
-        self.assertEqual(Product.objects.get(name="Used Drafter").category, cat)
-        self.assertContains(self.client.get("/"), "Lab Coats")
+    def test_description_location_and_condition_required(self):
+        for field in ("description", "location", "condition"):
+            for blank in ("", "   "):
+                r = self.client.post(reverse("seller:product_create"),
+                                     listing_data(self.cat, **{field: blank}))
+                self.assertIn(field, r.context["form"].errors)
+        self.assertFalse(Product.objects.exists())
 
-    def test_new_category_dedupes_case_insensitively(self):
-        make_category("Lab Coats")
-        self.client.post(reverse("seller:product_create"),
-                         listing_data(new_category="lab coats"))
-        self.assertEqual(Category.objects.filter(slug="lab-coats").count(), 1)
+    def test_invalid_condition_rejected(self):
+        r = self.client.post(reverse("seller:product_create"),
+                             listing_data(self.cat, condition="mint"))
+        self.assertIn("condition", r.context["form"].errors)
 
-    def test_new_category_wins_over_dropdown(self):
+    def test_condition_and_location_saved_and_shown(self):
         self.client.post(reverse("seller:product_create"),
-                         listing_data(self.cat, new_category="Musical Instruments"))
+                         listing_data(self.cat, condition="like_new"))
         p = Product.objects.get(name="Used Drafter")
-        self.assertEqual(p.category.name, "Musical Instruments")
+        self.assertEqual(p.condition, Product.Condition.LIKE_NEW)
+        r = self.client.get(p.get_absolute_url())
+        self.assertContains(r, "Hostel B")
+        self.assertContains(r, "Like new</span>")
+        r = self.client.get(reverse("seller:product_edit", args=[p.pk]))
+        self.assertContains(r, '<option value="like_new" selected>')
+
+    def test_posting_date_is_automatic(self):
+        r = self.client.get(reverse("seller:product_create"))
+        self.assertNotContains(r, "posted_on")
+        old = "2020-01-05"
+        self.client.post(reverse("seller:product_create"),
+                         listing_data(self.cat, posted_on=old, created=old))
+        p = Product.objects.get(name="Used Drafter")
+        self.assertEqual(timezone.localdate(p.created), timezone.localdate())
+        created = p.created
+        self.client.post(reverse("seller:product_edit", args=[p.pk]),
+                         listing_data(self.cat, posted_on=old, created=old))
+        p.refresh_from_db()
+        self.assertEqual(p.created, created)
+
+    def test_students_cannot_create_categories(self):
+        url = reverse("seller:product_create")
+        self.assertNotContains(self.client.get(url), "new_category")
+        r = self.client.post(url, listing_data(new_category="Lab Coats"))
+        self.assertIn("category", r.context["form"].errors)
+        self.client.post(url, listing_data(self.cat, new_category="Lab Coats"))
+        self.assertEqual(Product.objects.get().category, self.cat)
+        self.assertEqual(Category.objects.count(), 1)
+
+    def test_inactive_category_only_kept_by_its_own_listing(self):
+        old = Category.objects.create(name="Old", is_active=False)
+        r = self.client.post(reverse("seller:product_create"), listing_data(old))
+        self.assertIn("category", r.context["form"].errors)
+        mine = make_product("Mine", category=old, seller=self.seller)
+        r = self.client.post(reverse("seller:product_edit", args=[mine.pk]),
+                             listing_data(old))
+        self.assertRedirects(r, reverse("seller:dashboard"))
 
     def test_uploaded_image_resized(self):
         data = listing_data(self.cat)

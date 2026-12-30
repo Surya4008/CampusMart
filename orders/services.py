@@ -37,8 +37,11 @@ def place_order(user, form, cart):
         qty = row["quantity"]
         if product is None:
             raise CheckoutError(f"“{row['product'].name}” is no longer available.")
-        if product.seller_id and product.seller_id == user.id:
-            raise CheckoutError("You can't buy your own listing.")
+        if product.is_sold_by(user):
+            raise CheckoutError(
+                f"You can't buy your own listing. Remove “{product.name}” "
+                "from your cart to continue."
+            )
         if product.stock < qty:
             raise CheckoutError(
                 f"Only {product.stock} of “{product.name}” left in stock."

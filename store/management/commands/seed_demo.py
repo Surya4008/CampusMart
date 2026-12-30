@@ -159,9 +159,9 @@ class Command(BaseCommand):
                     category=categories[cat_name],
                     name=name,
                     description=desc,
+                    condition=Product.Condition.NEW,
                     price=Decimal(price),
                     stock=rng.randint(0, 40) if index % 7 else 0,
-                    rating=Decimal(str(rng.choice([3.5, 4.0, 4.2, 4.5, 4.8, 5.0]))),
                     is_featured=index % 3 == 0,
                 )
                 if not opts["no_images"]:
@@ -186,8 +186,8 @@ class Command(BaseCommand):
                     cat_name)[0]
                 product = Product(
                     category=cat, seller=seller, name=name, description=desc,
+                    location="Main Campus", condition=Product.Condition.GOOD,
                     price=Decimal(price), stock=1, status=status,
-                    rating=Decimal("0.0"),
                     rejected_reason=(
                         "Electrical appliances over 40L are not allowed in hostels."
                         if status == "rejected" else ""

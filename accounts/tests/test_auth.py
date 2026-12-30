@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -27,6 +28,7 @@ def reg_data(**extra):
     return data
 
 
+@override_settings(REGISTRATION_ALLOWED_DOMAINS=["klu.ac.in"])
 class RegistrationTests(TestCase):
     url = reverse("accounts:register")
 
@@ -56,6 +58,12 @@ class RegistrationTests(TestCase):
         make_user("taken", email="newstudent@klu.ac.in")
         r = self.client.post(self.url, reg_data(email="NEWSTUDENT@klu.ac.in"))
         self.assertIn("email", r.context["form"].errors)
+
+    def test_non_college_email_rejected(self):
+        for email in ("x@gmail.com", "x@klu.ac.in.evil.com", "x@fakeklu.ac.in"):
+            r = self.client.post(self.url, reg_data(email=email))
+            self.assertIn("email", r.context["form"].errors)
+        self.assertFalse(User.objects.exists())
 
     def test_authenticated_user_redirected(self):
         self.client.force_login(make_user())
@@ -111,3 +119,30 @@ class GoogleButtonTests(TestCase):
     def test_allauth_local_account_pages_disabled(self):
         # Classic auth lives under /auth/; allauth is social-only.
         self.assertEqual(self.client.get("/accounts/signup/").status_code, 404)
+
+
+class PasswordResetTests(TestCase):
+    url = reverse("accounts:password_reset")
+
+    def test_full_reset(self):
+        user = make_user("asha", email="asha@klu.ac.in")
+        self.assertContains(self.client.get(reverse("accounts:login")), self.url)
+        r = self.client.post(self.url, {"email": "asha@klu.ac.in"})
+        self.assertRedirects(r, reverse("accounts:login"))
+        link = next(line for line in mail.outbox[0].body.splitlines()
+                    if line.startswith("http"))
+        self.assertTrue(link.startswith("http://testserver/auth/password-reset/"))
+        r = self.client.get(link, follow=True)
+        self.assertContains(r, "Choose a new password")
+        new = "An0ther-Campus-Pass"
+        r = self.client.post(r.request["PATH_INFO"],
+                             {"new_password1": new, "new_password2": new})
+        self.assertRedirects(r, reverse("accounts:login"))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(new))
+        self.assertContains(self.client.get(link, follow=True), "no longer works")
+
+    def test_unknown_email_gets_same_response(self):
+        r = self.client.post(self.url, {"email": "ghost@klu.ac.in"})
+        self.assertRedirects(r, reverse("accounts:login"))
+        self.assertEqual(mail.outbox, [])

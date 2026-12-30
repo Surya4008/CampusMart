@@ -4,3 +4,4 @@ Pillow>=11.0
 gunicorn>=23.0
 whitenoise>=6.8
 python-dotenv>=1.0
+cryptography>=44.0

@@ -21,17 +21,17 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ["id", "user", "full_name", "total", "status", "created"]
-    list_display_links = ["id", "user"]
+    list_display = ["number", "user", "full_name", "total", "status", "created"]
+    list_display_links = ["number", "user"]
     list_editable = ["status"]
     list_filter = ["status", "created"]
     date_hierarchy = "created"
-    search_fields = ["id", "user__username", "full_name", "email", "phone"]
-    readonly_fields = ["user", "total", "created", "updated"]
+    search_fields = ["number", "user__username", "full_name", "email", "phone"]
+    readonly_fields = ["number", "user", "total", "created", "updated"]
     inlines = [OrderItemInline]
     list_select_related = ["user"]
     fieldsets = [
-        (None, {"fields": ["user", "status", "total"]}),
+        (None, {"fields": ["number", "user", "status", "total"]}),
         ("Shipping", {"fields": ["full_name", "email", "address", "city",
                                  "postal_code", "phone"]}),
         ("Timestamps", {"fields": ["created", "updated"]}),

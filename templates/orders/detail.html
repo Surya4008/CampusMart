@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Order #{{ order.pk }}{% endblock %}
+{% block title %}Order {{ order.number }}{% endblock %}
 {% block content %}
 <div class="container mt-4">
   <a href="{% url 'orders:list' %}" class="small"><i class="bi bi-arrow-left"></i> All orders</a>
   <div class="d-flex flex-wrap align-items-center gap-2 mt-2 mb-3">
-    <h1 class="h3 fw-bold mb-0">Order #{{ order.pk }}</h1>
+    <h1 class="h3 fw-bold mb-0">Order {{ order.number }}</h1>
     <span class="badge text-bg-{{ order.status_badge }}">{{ order.get_status_display }}</span>
     <span class="text-muted ms-auto">{{ order.created|date:"d M Y, H:i" }}</span>
   </div>
@@ -15,7 +15,8 @@
         <tbody>
           {% for item in order.items.all %}
           <tr>
-            <td>{% if item.product and item.product.is_public %}<a href="{{ item.product.get_absolute_url }}">{{ item.product_name }}</a>{% else %}{{ item.product_name }}{% endif %}</td>
+            <td>{% if item.product and item.product.is_public %}<a href="{{ item.product.get_absolute_url }}">{{ item.product_name }}</a>{% else %}{{ item.product_name }}{% endif %}
+              {% if item.seller %}<div><a class="small" href="{% url 'chat:thread' item.seller.username %}{% if item.product_id %}?product={{ item.product_id }}{% endif %}"><i class="bi bi-chat-dots"></i> Message seller</a></div>{% endif %}</td>
             <td class="text-end">₹{{ item.unit_price|floatformat:"2g" }}</td>
             <td class="text-end">{{ item.quantity }}</td>
             <td class="text-end">₹{{ item.line_total|floatformat:"2g" }}</td>

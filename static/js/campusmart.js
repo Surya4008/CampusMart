@@ -24,8 +24,16 @@
     close.setAttribute("aria-label", "Close");
     div.appendChild(close);
     box.prepend(div);
-    setTimeout(function () { div.classList.remove("show"); div.remove(); }, 4000);
+    setTimeout(function () { div.classList.remove("show"); div.remove(); }, ok ? 2500 : 5000);
   }
+
+  // Success and info popups close after 2.5 seconds (5 if the text is long);
+  // errors stay until dismissed.
+  document.querySelectorAll("#messages .alert-success, #messages .alert-info").forEach(function (alert) {
+    setTimeout(function () {
+      if (alert.isConnected) bootstrap.Alert.getOrCreateInstance(alert).close();
+    }, alert.textContent.trim().length > 80 ? 5000 : 2500);
+  });
 
   document.addEventListener("submit", function (event) {
     var form = event.target;

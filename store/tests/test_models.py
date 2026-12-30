@@ -91,19 +91,9 @@ class ProductModelTests(TestCase):
         self.assertEqual(make_product(stock=3).stock_status, "low")
         self.assertEqual(make_product(stock=50).stock_status, "ok")
 
-    def test_star_list(self):
-        p = make_product(rating=Decimal("3.5"))
-        self.assertEqual(p.star_list, ["full", "full", "full", "half", "empty"])
-
     def test_price_must_be_positive(self):
         p = make_product()
         p.price = Decimal("0")
-        with self.assertRaises(ValidationError):
-            p.full_clean()
-
-    def test_rating_max_five(self):
-        p = make_product()
-        p.rating = Decimal("5.5")
         with self.assertRaises(ValidationError):
             p.full_clean()
 

@@ -10,9 +10,10 @@
       <tbody>
       {% for item in items %}
         <tr>
-          <td>#{{ item.order.pk }}</td>
+          <td class="text-nowrap">{{ item.order.number }}</td>
           <td class="text-nowrap">{{ item.order.created|date:"d M Y" }}</td>
-          <td>{{ item.order.full_name }}<div class="small text-muted">@{{ item.order.user.username }} · {{ item.order.phone }}</div></td>
+          <td>{{ item.order.full_name }}<div class="small text-muted">@{{ item.order.user.username }} · {{ item.order.phone }}</div>
+            <a class="small" href="{% url 'chat:thread' item.order.user.username %}{% if item.product_id %}?product={{ item.product_id }}{% endif %}"><i class="bi bi-chat-dots"></i> Message buyer</a></td>
           <td>{{ item.product_name }}</td>
           <td class="text-end">{{ item.quantity }}</td>
           <td class="text-end">₹{{ item.line_total|floatformat:"2g" }}</td>

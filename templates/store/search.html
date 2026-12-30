@@ -6,10 +6,8 @@
     {% if query %}Results for “{{ query }}”{% else %}Search{% endif %}
     {% if category %}<small class="text-muted">in {{ category.name }}</small>{% endif %}
   </h1>
-  {% if query or category %}
-    <p class="text-muted small">{{ page.paginator.count }} item{{ page.paginator.count|pluralize }} found</p>
-    {% include "includes/product_grid.html" with products=page.object_list empty_text="No products matched your search." %}
-    {% include "includes/pagination.html" %}
+  {% if searched %}
+    {% include "store/_browse.html" with empty_text="No products matched your search." %}
   {% else %}
     <p class="text-muted">Type something in the search bar to find products.</p>
   {% endif %}

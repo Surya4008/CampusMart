@@ -125,7 +125,8 @@ class CartViewTests(TestCase):
         seller = make_user()
         mine = make_product(seller=seller, status="approved")
         self.client.force_login(seller)
-        self.add(mine)
+        r = self.add(mine, follow=True)
+        self.assertContains(r, "buy your own listing.")
         self.assertEqual(self.client.session.get("cart", {}), {})
 
     def test_update_quantity(self):

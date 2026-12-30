@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Terms of use{% endblock %}
+{% block content %}
+<div class="container mt-4 cm-prose">
+  <h1 class="fw-bold">Terms of use</h1>
+  <p>By using {{ SITE_NAME }} you agree to these terms.</p>
+  <h2 class="h5 mt-4">Accounts and listings</h2>
+  <p>Use your own college e-mail address. Describe items honestly and only list things you own and are allowed to sell. We may reject or remove listings.</p>
+  <h2 class="h5 mt-4" id="payment">Payment policy</h2>
+  <p>Prices are in Indian rupees (₹). Payment is arranged on delivery; we don't take online payments or ask for card details.</p>
+  <h2 class="h5 mt-4" id="cancellations">Order cancellation</h2>
+  <p>To ask for a cancellation, contact us at {% include "includes/contact_email.html" %} with your order number before the item is delivered. We may also cancel an order if the item turns out to be unavailable.</p>
+  <h2 class="h5 mt-4" id="returns">Replacement and return</h2>
+  <p>Check the item when you receive it. If it is damaged or not as described, contact us at {% include "includes/contact_email.html" %} with your order number and photos, and we will help you and the seller sort it out.</p>
+  <h2 class="h5 mt-4">Contact</h2>
+  <p>{{ CAMPUS_ADDRESS }}{% if CONTACT_EMAIL %} · {% include "includes/contact_email.html" %}{% endif %}</p>
+</div>
+{% endblock %}

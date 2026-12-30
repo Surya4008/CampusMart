@@ -27,12 +27,16 @@
         {% else %}<span class="text-muted">Sold by <a href="{% url 'seller:profile' product.seller.username %}">{{ product.seller.username }}</a> (student)</span>{% endif %}
       </div>
       <h1 class="h2 fw-bold">{{ product.name }}</h1>
-      {% include "includes/stars.html" %}
       <p class="display-6 fw-bold my-3">₹{{ product.price|floatformat:"2g" }}</p>
       <p class="mb-2">
+        <span class="badge cm-condition">{{ product.get_condition_display }}</span>
         {% if product.stock_status == "out" %}<span class="badge text-bg-secondary">Out of stock</span>
         {% elif product.stock_status == "low" %}<span class="badge text-bg-warning">Only {{ product.stock }} left</span>
         {% else %}<span class="badge text-bg-success">In stock</span>{% endif %}
+      </p>
+      <p class="small text-muted mb-3">
+        {% if product.location %}<span class="me-3"><i class="bi bi-geo-alt"></i> {{ product.location }}</span>{% endif %}
+        <span><i class="bi bi-calendar3"></i> Posted {{ product.created|date:"j M Y" }}</span>
       </p>
       <div class="mb-4" style="white-space: pre-line">{{ product.description }}</div>
       {% if is_owner %}
@@ -44,6 +48,11 @@
             <input id="qty" type="number" name="quantity" value="1" min="1" max="{{ product.stock }}" class="form-control" style="width:6rem"></div>
           <div class="col-auto"><button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-cart-plus"></i> Add to cart</button></div>
         </form>
+      {% endif %}
+      {% if product.seller and not is_owner %}
+        <a class="btn btn-outline-primary mt-3" href="{% url 'chat:thread' product.seller.username %}?product={{ product.pk }}"><i class="bi bi-chat-dots"></i> Chat with seller</a>
+      {% elif product.is_official %}
+        <p class="small mt-3 mb-0">Questions? <a href="{% url 'store:contact' %}">Contact the CampusMart Store</a></p>
       {% endif %}
       <p class="small text-muted mt-3">Category: <a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></p>
     </div>

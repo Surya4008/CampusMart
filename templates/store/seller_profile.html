@@ -8,6 +8,7 @@
       <h1 class="h3 fw-bold mb-0">{{ seller.get_full_name|default:seller.username }}</h1>
       <p class="text-muted mb-0">@{{ seller.username }} · Student seller since {{ seller.date_joined|date:"M Y" }}</p>
     </div>
+    {% if page.object_list and user != seller %}<a class="btn btn-primary ms-auto" href="{% url 'chat:thread' seller.username %}"><i class="bi bi-chat-dots"></i> Chat</a>{% endif %}
   </div>
   {% include "includes/product_grid.html" with products=page.object_list empty_text="This seller has no live listings right now." %}
   {% include "includes/pagination.html" %}

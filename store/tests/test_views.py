@@ -1,7 +1,9 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .factories import make_category, make_product, make_user
+from store.models import Category
+
+from .factories import make_admin, make_category, make_product, make_user
 
 
 class HomePageTests(TestCase):
@@ -163,3 +165,113 @@ class PrivacyPageTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Privacy policy")
         self.assertContains(r, "Google")
+
+
+class SitePagesTests(TestCase):
+    PAGES = ["shop", "about", "services", "contact", "faq", "terms"]
+
+    def test_pages_load_and_are_linked_from_every_page(self):
+        home = self.client.get("/")
+        for name in self.PAGES:
+            url = reverse(f"store:{name}")
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertContains(home, f'href="{url}')
+
+    def test_active_page_is_marked_in_navbar(self):
+        r = self.client.get(reverse("store:shop"))
+        self.assertContains(r, 'aria-current="page" href="/shop/"')
+        self.assertNotContains(r, 'aria-current="page" href="/"')
+
+    def test_shop_and_footer_hide_unapproved_products(self):
+        make_product("Live Lamp", is_featured=True)
+        make_product("Hidden Lamp", seller=make_user(), is_featured=True)
+        r = self.client.get(reverse("store:shop"))
+        self.assertContains(r, "Live Lamp")
+        self.assertNotContains(r, "Hidden Lamp")
+
+
+class FeaturedAndOrderTests(TestCase):
+    def test_featured_needs_stock_and_availability(self):
+        make_product("Good One", is_featured=True)
+        make_product("Sold Out", is_featured=True, stock=0)
+        make_product("Switched Off", is_featured=True, available=False)
+        r = self.client.get("/")
+        self.assertEqual([p.name for p in r.context["featured"]], ["Good One"])
+
+    def test_in_stock_items_come_first(self):
+        make_product("Older In Stock")
+        make_product("Newer Sold Out", stock=0)
+        expected = ["Older In Stock", "Newer Sold Out"]
+        self.assertEqual([p.name for p in self.client.get("/").context["latest"]],
+                         expected)
+        for sort in ("", "price_asc", "price_desc", "nonsense"):
+            r = self.client.get(reverse("store:shop"), {"sort": sort})
+            self.assertEqual([p.name for p in r.context["page"]], expected)
+
+
+class NavigationTests(TestCase):
+    def test_top_bar_links(self):
+        self.client.force_login(make_user("nina"))
+        nav = self.client.get("/").content.decode().split("</nav>")[0]
+        for name in ("store:home", "store:shop", "seller:product_create",
+                     "chat:inbox", "cart:detail", "orders:list", "seller:dashboard",
+                     "accounts:logout"):
+            self.assertIn(f'"{reverse(name)}"', nav)
+        for name in ("store:services", "store:about", "store:contact"):
+            self.assertNotIn(f'"{reverse(name)}"', nav)
+        self.assertNotIn("Services", nav)
+
+    def test_sell_link_only_in_nav_and_hero(self):
+        self.client.force_login(make_user())
+        self.assertContains(self.client.get("/"),
+                            f'href="{reverse("seller:product_create")}"', count=2)
+
+    def test_admin_link_for_staff_only(self):
+        self.client.force_login(make_user())
+        self.assertNotContains(self.client.get("/"), reverse("admin:index"))
+        self.client.force_login(make_admin())
+        self.assertContains(self.client.get("/"), reverse("admin:index"))
+
+    def test_inactive_category_not_in_menus_but_products_stay(self):
+        old = Category.objects.create(name="Old Stuff", is_active=False)
+        make_product("Relic", category=old)
+        self.assertNotContains(self.client.get("/faq/"), "Old Stuff")
+        self.assertContains(self.client.get(old.get_absolute_url()), "Relic")
+
+
+class ContactEmailTests(TestCase):
+    PAGES = ["home", "contact", "terms", "privacy"]
+
+    @override_settings(CONTACT_EMAIL="help@klu.ac.in")
+    def test_shown_when_set(self):
+        for name in self.PAGES:
+            self.assertContains(self.client.get(reverse(f"store:{name}")),
+                                "mailto:help@klu.ac.in")
+
+    @override_settings(CONTACT_EMAIL="")
+    def test_hidden_when_blank(self):
+        for name in self.PAGES:
+            self.assertNotContains(self.client.get(reverse(f"store:{name}")), "mailto:")
+
+    def test_no_social_links(self):
+        r = self.client.get("/")
+        for site in ("facebook", "x.com", "youtube", "linkedin", "pinterest",
+                     "instagram"):
+            self.assertNotContains(r, site)
+
+
+class OwnListingTests(TestCase):
+    def test_seller_sees_no_add_button_anywhere(self):
+        seller = make_user("meera")
+        mine = make_product("My Lamp", seller=seller, status="approved",
+                            is_featured=True)
+        add = reverse("cart:add", args=[mine.pk])
+        pages = ["/", "/shop/", "/search/?q=lamp", "/seller/meera/",
+                 mine.category.get_absolute_url(), mine.get_absolute_url()]
+        for url in pages:
+            self.assertContains(self.client.get(url), add)  # visitors can buy
+        self.client.force_login(seller)
+        for url in pages:
+            r = self.client.get(url)
+            self.assertContains(r, "My Lamp")
+            self.assertNotContains(r, add)

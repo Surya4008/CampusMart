@@ -60,14 +60,14 @@ def cart_detail(request):
 def cart_add(request, product_id):
     cart = Cart(request)
     product = get_object_or_404(Product.objects.public(), pk=product_id)
+    if product.is_sold_by(request.user):
+        return _respond(
+            request, cart, "You can't buy your own listing.", messages.WARNING, ok=False
+        )
     if not product.in_stock:
         return _respond(
             request, cart, f"Sorry, “{product.name}” is out of stock.",
             messages.WARNING, ok=False,
-        )
-    if request.user.is_authenticated and product.seller_id == request.user.id:
-        return _respond(
-            request, cart, "You can't buy your own listing.", messages.WARNING, ok=False
         )
     before = cart.quantity_of(product)
     qty = max(_parse_quantity(request.POST.get("quantity"), 1), 1)

@@ -20,9 +20,11 @@ pip install --upgrade pip >/dev/null
 pip install -r "$REQS"
 
 if [ ! -f .env ]; then
-  echo "==> Creating .env from .env.example (with a fresh secret key)"
+  echo "==> Creating .env from .env.example (with fresh keys)"
   KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')"
-  sed "s|^DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=${KEY}|" .env.example > .env
+  CHAT_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+  sed -e "s|^DJANGO_SECRET_KEY=.*|DJANGO_SECRET_KEY=${KEY}|" \
+      -e "s|^CHAT_ENCRYPTION_KEY=.*|CHAT_ENCRYPTION_KEY=${CHAT_KEY}|" .env.example > .env
   chmod 600 .env
   echo "    Edit .env to set ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, DB_* and Google settings."
 fi

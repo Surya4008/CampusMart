@@ -24,7 +24,7 @@ Open http://127.0.0.1:8000/ and the admin at http://127.0.0.1:8000/admin/.
 ## Run the tests
 
 ```bash
-python manage.py test            # 181 tests
+python manage.py test            # 237 tests
 ```
 
 ## Project layout
@@ -35,6 +35,7 @@ python manage.py test            # 181 tests
 | `store/`   | Categories, products, storefront pages, search, seller dashboard, public seller pages, seed command |
 | `cart/`    | Session-backed cart (no DB tables) and the navbar badge |
 | `orders/`  | Checkout (one DB transaction), order history, order admin |
+| `chat/`    | Buyer–seller messages, encrypted at rest (`CHAT_ENCRYPTION_KEY`), polled for live updates |
 | `accounts/`| Username/password auth, Google domain gate, roster command |
 | `templates/`, `static/` | Bootstrap templates, CSS, JS, vendored Bootstrap + Icons |
 | `deploy/`  | Caddyfile and systemd unit examples |
@@ -45,11 +46,14 @@ python manage.py test            # 181 tests
 |-----|------|
 | `/` | Home: hero, category strip, Featured, Latest |
 | `/category/<slug>/`, `/product/<slug>/`, `/search/?q=` | Catalog |
-| `/cart/`, `/orders/checkout/`, `/orders/`, `/orders/<id>/` | Buying |
+| `/cart/`, `/orders/checkout/`, `/orders/`, `/orders/<order number>/` | Buying |
 | `/seller/`, `/seller/orders/`, `/seller/products/new/` | Seller dashboard |
 | `/seller/<username>/` | Public seller page (route is last, after the fixed `/seller/...` routes) |
 | `/auth/login/`, `/auth/register/`, `/auth/logout/` (POST) | Classic auth |
+| `/auth/password-reset/` | Forgot password (set `EMAIL_*` in `.env` to send real e-mail) |
 | `/accounts/google/login/` | Google sign-in (allauth) |
+| `/messages/`, `/messages/with/<username>/` | Inbox and chat |
+| `/shop/`, `/about/`, `/services/`, `/contact/`, `/faq/`, `/terms/` | All products and information pages |
 | `/privacy/` | Privacy policy (needed for the Google consent screen) |
 | `/admin/` | Django Admin control centre |
 
@@ -87,6 +91,7 @@ See `.env.example`. Important values:
 * `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `ALLOWED_HOSTS`
 * `CSRF_TRUSTED_ORIGINS=https://campusmart.example.edu`: required behind
   HTTPS/Caddy, otherwise every form POST returns 403.
+* `CAMPUSMART_CONTACT_EMAIL`: public contact address. Blank hides every e-mail link.
 * `DB_ENGINE` (`sqlite`, `mysql`, `postgresql`) and `DB_NAME`, `DB_USER`,
   `DB_PASSWORD`, `DB_HOST`, `DB_PORT`. For MariaDB/MySQL install with
   `REQS=requirements-mysql.txt ./setup.sh`; for PostgreSQL use
@@ -105,8 +110,9 @@ See `.env.example`. Important values:
 4. Put the client ID/secret and allowed domains in `.env`, restart Gunicorn.
 
 Usernames for Google users come from the e-mail local part
-(`21cs042@klu.ac.in` → `21cs042`, with a number added on clashes). Unverified
-Google e-mails are refused, and the domain check runs on every login, so
+(`21cs042@klu.ac.in` → `21cs042`, with a number added on clashes). If the e-mail
+already belongs to an account, Google is linked to it and any password set before
+the e-mail was verified is removed. Unverified Google e-mails are refused, and the domain check runs on every login, so
 removing a domain locks out its returning users too.
 
 ## Production
@@ -126,5 +132,5 @@ gunicorn -c gunicorn.conf.py config.wsgi    # never runserver in production
 ## Roadmap
 
 DRF API for a mobile app, PostgreSQL with pooling, Redis for sessions, carts and
-Celery, Elasticsearch search, UPI payments, buyer–seller chat, reviews on
+Celery, Elasticsearch search, UPI payments, reviews on
 completed orders, e-mail notifications, per-college tenancy, and a CDN for images.

@@ -1,4 +1,4 @@
-<div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 g-md-4">
+<div class="row row-cols-2 row-cols-md-3 {{ grid_class|default:"row-cols-lg-4" }} g-3 g-md-4">
   {% for product in products %}
     <div class="col">{% include "includes/product_card.html" %}</div>
   {% empty %}

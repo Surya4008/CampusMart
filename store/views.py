@@ -1,16 +1,9 @@
 from django.contrib.auth import get_user_model
-from django.core.paginator import Paginator
-from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 
+from .catalog import browse, paginate
 from .models import Category, Product
-
-PAGE_SIZE = 12
-
-
-def _paginate(request, queryset):
-    return Paginator(queryset, PAGE_SIZE).get_page(request.GET.get("page"))
 
 
 def _public():
@@ -22,21 +15,25 @@ def home(request):
         request,
         "store/home.html",
         {
-            "featured": _public().filter(is_featured=True)[:8],
-            "latest": _public()[:8],
-            "categories": Category.objects.all(),
+            "featured": Product.objects.featured().select_related(
+                "category", "seller"
+            )[:8],
+            "latest": _public().sorted_for_shop()[:8],
+            "categories": Category.objects.filter(is_active=True),
         },
     )
 
 
+def shop(request):
+    return render(request, "store/shop.html", browse(request, _public(), without=["q"]))
+
+
 def category_detail(request, slug):
     category = get_object_or_404(Category, slug=slug)
-    products = _public().filter(category=category)
-    return render(
-        request,
-        "store/category.html",
-        {"category": category, "page": _paginate(request, products)},
+    context = browse(
+        request, _public().filter(category=category), without=["q", "category"]
     )
+    return render(request, "store/category.html", {**context, "category": category})
 
 
 def product_detail(request, slug):
@@ -46,41 +43,30 @@ def product_detail(request, slug):
     if not product.visible_to(request.user):
         raise Http404("Product not found")
     related = (
-        _public().filter(category=product.category).exclude(pk=product.pk)[:4]
-    )
-    is_owner = (
-        request.user.is_authenticated and product.seller_id == request.user.id
+        _public().filter(category=product.category).exclude(pk=product.pk)
+        .sorted_for_shop()[:4]
     )
     return render(
         request,
         "store/product_detail.html",
-        {"product": product, "related": related, "is_owner": is_owner},
+        {"product": product, "related": related, "is_owner": product.is_sold_by(request.user)},
     )
 
 
 def search(request):
-    query = " ".join(request.GET.get("q", "").split())[:100]
-    category_slug = request.GET.get("category", "")
-    products = _public()
-    category = None
-    if category_slug:
-        category = Category.objects.filter(slug=category_slug).first()
-        if category:
-            products = products.filter(category=category)
-    if query:
-        for term in query.split():
-            products = products.filter(
-                Q(name__icontains=term) | Q(description__icontains=term)
-            )
-    elif not category:
-        products = products.none()
+    context = browse(request, _public())
+    applied = context["applied"]
+    searched = bool(applied.keys() - {"sort"})
+    if not searched:
+        context["page"] = paginate(request, Product.objects.none())
     return render(
         request,
         "store/search.html",
         {
-            "query": query,
-            "category": category,
-            "page": _paginate(request, products),
+            **context,
+            "searched": searched,
+            "query": applied.get("q", ""),
+            "category": applied.get("category"),
         },
     )
 
@@ -91,9 +77,29 @@ def seller_profile(request, username):
     return render(
         request,
         "store/seller_profile.html",
-        {"seller": seller, "page": _paginate(request, products)},
+        {"seller": seller, "page": paginate(request, products.sorted_for_shop())},
     )
 
 
 def privacy(request):
     return render(request, "store/privacy.html")
+
+
+def about(request):
+    return render(request, "pages/about.html")
+
+
+def services(request):
+    return render(request, "pages/services.html")
+
+
+def contact(request):
+    return render(request, "pages/contact.html")
+
+
+def faq(request):
+    return render(request, "pages/faq.html")
+
+
+def terms(request):
+    return render(request, "pages/terms.html")

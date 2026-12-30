@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Chat with {{ other.username }}{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:760px">
+  <a href="{% url 'chat:inbox' %}" class="small"><i class="bi bi-arrow-left"></i> All messages</a>
+  <div class="card shadow-sm mt-2">
+    <div class="card-header bg-white d-flex align-items-center gap-2">
+      <i class="bi bi-person-circle fs-4 text-primary"></i>
+      <h1 class="h5 mb-0">{{ other.username }}</h1>
+      <span class="small text-muted ms-auto"><i class="bi bi-lock-fill"></i> Stored encrypted</span>
+    </div>
+    <div id="chat-log" class="cm-chat-log" role="log" aria-label="Messages" tabindex="0"
+         data-updates-url="{% url 'chat:updates' other.username %}" data-last-id="{{ last_id }}">
+      {% for m in history %}
+      <div class="cm-bubble{% if m.mine %} cm-bubble-mine{% endif %}">
+        {% if m.product %}<a class="cm-bubble-product" href="{{ m.product_url }}"><i class="bi bi-tag"></i> {{ m.product }}</a>{% endif %}
+        <div class="cm-bubble-text">{{ m.text }}</div>
+        <div class="cm-bubble-time">{{ m.time }}</div>
+      </div>
+      {% empty %}<p id="chat-empty" class="text-muted text-center my-auto">Say hello to {{ other.username }}.</p>{% endfor %}
+    </div>
+    <div class="card-footer bg-white">
+      <form method="post" id="chat-form">{% csrf_token %}
+        {% if product %}
+        <div id="chat-product" class="small mb-2"><i class="bi bi-tag"></i> Asking about <strong>{{ product.name }}</strong>
+          <input type="hidden" name="product" value="{{ product.pk }}"></div>
+        {% endif %}
+        <div class="d-flex gap-2 align-items-end">
+          <textarea class="form-control" name="text" rows="2" maxlength="{{ max_length }}" placeholder="Write a message…" aria-label="Message" required></textarea>
+          <button class="btn btn-primary" type="submit" aria-label="Send"><i class="bi bi-send"></i></button>
+        </div>
+        <div id="chat-error" class="small text-danger mt-1" role="alert"></div>
+      </form>
+    </div>
+  </div>
+  <p class="small text-muted mt-2">Never share passwords or OTPs in chat. <a href="{% url 'store:contact' %}#report">Report a problem</a></p>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/chat.js' %}"></script>{% endblock %}

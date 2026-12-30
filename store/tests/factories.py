@@ -35,6 +35,7 @@ def make_category(name=None):
 
 def make_product(name=None, category=None, seller=None, price="100.00", stock=10,
                  status=None, **extra):
+    extra.setdefault("condition", Product.Condition.GOOD)
     product = Product(
         name=name or f"Product {next(_seq)}",
         category=category or make_category(),

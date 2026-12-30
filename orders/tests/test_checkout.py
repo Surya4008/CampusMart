@@ -1,5 +1,7 @@
 from decimal import Decimal
+from unittest import mock
 
+from django.db import IntegrityError
 from django.test import TestCase
 from django.urls import reverse
 
@@ -112,7 +114,7 @@ class OrderHistoryTests(TestCase):
 
     def test_order_list_row(self):
         r = self.client.get(reverse("orders:list"))
-        self.assertContains(r, f"#{self.order.pk}")
+        self.assertContains(r, self.order.number)
         self.assertContains(r, "Calculator × 2")
         self.assertContains(r, "₹2,300.00")
         self.assertContains(r, "Pending")
@@ -128,7 +130,19 @@ class OrderHistoryTests(TestCase):
 
     def test_other_users_order_is_404(self):
         self.client.force_login(make_user())
-        self.assertEqual(self.client.get(self.order.get_absolute_url()).status_code, 404)
+        for ref in (self.order.number, self.order.pk):
+            r = self.client.get(f"/orders/{ref}/")
+            self.assertEqual(r.status_code, 404)
+
+    def test_owner_uses_number_not_database_id(self):
+        self.assertEqual(self.order.get_absolute_url(), f"/orders/{self.order.number}/")
+        self.assertEqual(self.client.get(f"/orders/{self.order.pk}/").status_code, 404)
+
+    def test_anonymous_is_sent_to_login(self):
+        self.client.logout()
+        for ref in (self.order.number, self.order.pk):
+            url = f"/orders/{ref}/"
+            self.assertRedirects(self.client.get(url), f"/auth/login/?next={url}")
 
     def test_history_survives_product_edit_and_delete(self):
         self.product.name = "Renamed"
@@ -157,6 +171,109 @@ class OrderModelTests(TestCase):
         OrderItem.objects.create(order=order, product_name="B", unit_price="5.00",
                                  quantity=1)
         self.assertEqual(order.recalculate_total(), Decimal("55.00"))
-        self.assertEqual(str(order), f"Order #{order.pk}")
+        self.assertEqual(str(order), f"Order {order.number}")
         order.status = Order.Status.DELIVERED
         self.assertEqual(order.status_badge, "success")
+
+
+class CancellationStockTests(TestCase):
+    def setUp(self):
+        self.product = make_product("Lamp", price="699.00", stock=3)
+        self.order = Order.objects.create(user=make_user(), **SHIPPING)
+        OrderItem.objects.create(order=self.order, product=self.product,
+                                 product_name="Lamp", unit_price="699.00", quantity=2)
+
+    def set_status(self, status):
+        self.order.status = status
+        self.order.save()
+
+    def assertStock(self, expected):
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, expected)
+
+    def test_cancel_restores_stock_once(self):
+        self.set_status("cancelled")
+        self.set_status("cancelled")
+        self.assertStock(5)
+
+    def test_other_status_changes_leave_stock_alone(self):
+        self.set_status("paid")
+        self.set_status("shipped")
+        self.assertStock(3)
+
+    def test_reopening_takes_stock_again(self):
+        self.set_status("cancelled")
+        self.set_status("pending")
+        self.assertStock(3)
+
+    def test_cancel_with_deleted_product(self):
+        self.product.delete()
+        self.set_status("cancelled")
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "cancelled")
+
+    def change_in_admin_list(self, status):
+        return self.client.post(reverse("admin:orders_order_changelist"), {
+            "form-TOTAL_FORMS": 1, "form-INITIAL_FORMS": 1,
+            "form-0-id": self.order.pk, "form-0-status": status, "_save": "Save",
+        })
+
+    def test_admin_list_cancels_and_blocks_reopening_without_stock(self):
+        self.client.force_login(make_user(is_staff=True, is_superuser=True))
+        self.assertEqual(self.change_in_admin_list("cancelled").status_code, 302)
+        self.assertStock(5)
+        Product.objects.filter(pk=self.product.pk).update(stock=1)
+        r = self.change_in_admin_list("pending")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "not enough")
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "cancelled")
+        self.assertStock(1)
+
+
+class OrderNumberTests(TestCase):
+    def new_order(self):
+        return Order.objects.create(user=self.user, **SHIPPING)
+
+    def setUp(self):
+        self.user = make_user()
+
+    def test_format_and_uniqueness(self):
+        numbers = {self.new_order().number for _ in range(50)}
+        self.assertEqual(len(numbers), 50)
+        for number in numbers:
+            self.assertRegex(number, r"^CM-\d{8}-[2-9A-HJ-NP-Z]{6}$")
+
+    def test_number_is_kept_on_later_saves(self):
+        order = self.new_order()
+        number = order.number
+        order.status = Order.Status.PAID
+        order.save()
+        order.refresh_from_db()
+        self.assertEqual(order.number, number)
+
+    def test_collision_picks_another_number(self):
+        taken = self.new_order().number
+        with mock.patch("orders.models.generate_order_number",
+                        side_effect=[taken, "CM-20261229-AAAAAA"]):
+            self.assertEqual(self.new_order().number, "CM-20261229-AAAAAA")
+
+    def test_database_refuses_duplicates(self):
+        order = self.new_order()
+        with self.assertRaises(IntegrityError):
+            Order.objects.create(user=self.user, number=order.number, **SHIPPING)
+
+
+class OwnListingCheckoutTests(TestCase):
+    def test_item_added_before_login_is_refused_at_checkout(self):
+        seller = make_user("meera")
+        mine = make_product("My Lamp", seller=seller, status="approved", stock=2)
+        self.client.post(reverse("cart:add", args=[mine.pk]))  # logged out
+        self.client.force_login(seller)
+        self.assertEqual(self.client.session["cart"], {str(mine.pk): 1})
+        r = self.client.post(reverse("orders:checkout"), SHIPPING, follow=True)
+        self.assertRedirects(r, reverse("cart:detail"))
+        self.assertContains(r, "buy your own listing. Remove “My Lamp”")
+        self.assertFalse(Order.objects.exists())
+        mine.refresh_from_db()
+        self.assertEqual(mine.stock, 2)

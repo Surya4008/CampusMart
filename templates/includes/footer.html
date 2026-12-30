@@ -1,27 +1,66 @@
 <footer class="cm-footer mt-5 pt-5 pb-4">
-  <div class="container">
-    <div class="row g-4">
-      <div class="col-md-4">
-        <h5 class="fw-bold">Campus<span class="text-primary">Mart</span></h5>
-        <p class="small text-white-50">Buy and sell new or second-hand textbooks, gadgets and dorm essentials with verified members of your college.</p>
-      </div>
-      <div class="col-6 col-md-4">
-        <h6 class="text-uppercase small fw-bold">Useful links</h6>
-        <ul class="list-unstyled small">
-          <li><a href="{% url 'store:home' %}">Home</a></li>
-          <li><a href="{% url 'seller:product_create' %}">Sell an item</a></li>
-          <li><a href="{% url 'orders:list' %}">My orders</a></li>
-          <li><a href="{% url 'cart:detail' %}">Cart</a></li>
-          <li><a href="{% url 'store:privacy' %}">Privacy policy</a></li>
+  <div class="container-xxl px-4">
+    <div class="row g-4 g-xl-5">
+      <div class="col-md-6 col-xl-3">
+        <h2>About us</h2>
+        <p><a class="cm-footer-brand" href="{% url 'store:home' %}">{{ SITE_NAME }}</a> is a marketplace where college students buy and sell new or second-hand textbooks, gadgets and dorm essentials.</p>
+        <ul class="list-unstyled">
+          <li><a href="{% url 'store:services' %}">How it works</a></li>
         </ul>
       </div>
-      <div class="col-6 col-md-4">
-        <h6 class="text-uppercase small fw-bold">Contact</h6>
-        <p class="small mb-1"><i class="bi bi-envelope"></i> <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a></p>
-        <p class="small"><i class="bi bi-geo-alt"></i> {{ CAMPUS_ADDRESS }}</p>
+      <div class="col-6 col-md-3 col-xl-2">
+        <h2>Business</h2>
+        <ul class="list-unstyled">
+          <li><a href="{% url 'store:about' %}">About us</a></li>
+          <li><a href="{% url 'store:contact' %}">Contact us</a></li>
+          <li><a href="{% url 'store:faq' %}">FAQs</a></li>
+          <li><a href="{% url 'store:contact' %}#report">Report an issue</a></li>
+        </ul>
       </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <h2>Categories</h2>
+        <ul class="list-unstyled">
+          {% for c in nav_categories|slice:":10" %}<li><a href="{{ c.get_absolute_url }}">{{ c.name }}</a></li>{% endfor %}
+          <li><a href="{% url 'store:shop' %}">All products</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-xl-2">
+        <h2>Your account</h2>
+        <ul class="list-unstyled">
+          {% if not user.is_authenticated %}
+          <li><a href="{% url 'accounts:login' %}">Log in</a></li>
+          <li><a href="{% url 'accounts:register' %}">Sign up</a></li>
+          {% endif %}
+          <li><a href="{% url 'cart:detail' %}">Cart</a></li>
+          <li><a href="{% url 'orders:list' %}">My orders</a></li>
+          <li><a href="{% url 'seller:dashboard' %}">Seller dashboard</a></li>
+        </ul>
+      </div>
+      {% if footer_trending %}
+      <div class="col-6 col-xl-3">
+        <h2>What's trending</h2>
+        <ul class="list-unstyled">
+          {% for p in footer_trending %}<li><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
     </div>
-    <hr class="border-secondary">
-    <p class="small text-white-50 mb-0 text-center">&copy; {% now "Y" %} CampusMart · <a href="{% url 'store:privacy' %}">Privacy policy</a></p>
+    <hr>
+    <div class="row g-4 align-items-center cm-footer-bottom">
+      <div class="col-lg-3">&copy; {% now "Y" %} {{ SITE_NAME }}</div>
+      <div class="col-lg-6 d-flex flex-wrap justify-content-lg-center column-gap-4 row-gap-2">
+        <a href="{% url 'store:terms' %}#returns">Replacement &amp; return</a>
+        <a href="{% url 'store:terms' %}#cancellations">Order cancellation</a>
+        <a href="{% url 'store:terms' %}#payment">Payment policy</a>
+        <a href="{% url 'store:privacy' %}">Privacy policy</a>
+        <a href="{% url 'store:terms' %}">Terms of use</a>
+      </div>
+      {% if CONTACT_EMAIL %}
+      <div class="col-lg-3 text-lg-center">
+        <div class="mb-1">Keep in touch</div>
+        <i class="bi bi-envelope"></i> <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>
+      </div>
+      {% endif %}
+    </div>
   </div>
 </footer>

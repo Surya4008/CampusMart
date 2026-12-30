@@ -1,54 +1,91 @@
 from django import forms
+from django.db.models import Q
 
 from .models import Category, Product
+
+
+def _add_bootstrap_classes(form):
+    for field in form.fields.values():
+        if isinstance(field.widget, forms.CheckboxInput):
+            css = "form-check-input"
+        elif isinstance(field.widget, forms.Select):
+            css = "form-select"
+        else:
+            css = "form-control"
+        field.widget.attrs.setdefault("class", css)
 
 
 class ProductForm(forms.ModelForm):
     """Form students use to list an item. Status fields are never exposed."""
 
-    new_category = forms.CharField(
-        max_length=60,
-        required=False,
-        label="…or create a new category",
-        help_text="Optional. If filled in, this wins over the dropdown.",
-    )
-
     class Meta:
         model = Product
-        fields = ["category", "new_category", "name", "description", "price",
-                  "stock", "image"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 5})}
+        fields = ["category", "name", "condition", "description", "location",
+                  "price", "stock", "image"]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 5}),
+            "location": forms.TextInput(
+                attrs={"placeholder": "e.g. Hostel B or Main Library"}
+            ),
+        }
+        help_texts = {
+            "location": "Where buyers can collect the item. Everyone can see this, "
+                        "so leave out your room number."
+        }
         labels = {"price": "Price (₹)", "stock": "Quantity available"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["category"].required = False
-        self.fields["category"].queryset = Category.objects.all()
+        for name in ("description", "location"):
+            self.fields[name].required = True
+        # A listing may keep a category that was deactivated after it was made.
+        self.fields["category"].queryset = Category.objects.filter(
+            Q(is_active=True) | Q(pk=self.instance.category_id)
+        )
         self.fields["category"].empty_label = "Choose a category"
         self.fields["image"].help_text = "Resized to 600×600 automatically."
-        for name, field in self.fields.items():
-            if isinstance(field.widget, forms.Select):
-                field.widget.attrs.setdefault("class", "form-select")
-            else:
-                field.widget.attrs.setdefault("class", "form-control")
-
-    def clean_new_category(self):
-        return " ".join(self.cleaned_data.get("new_category", "").split())
-
-    def clean(self):
-        cleaned = super().clean()
-        if not cleaned.get("new_category") and not cleaned.get("category"):
-            self.add_error("category", "Choose a category or create a new one.")
-        return cleaned
-
-    def save(self, commit=True):
-        new_name = self.cleaned_data.get("new_category")
-        if new_name:
-            category, _ = Category.get_or_create_by_name(new_name)
-            self.instance.category = category
-        return super().save(commit=commit)
+        _add_bootstrap_classes(self)
 
 
-class SearchForm(forms.Form):
-    q = forms.CharField(max_length=100, required=False)
-    category = forms.SlugField(required=False)
+class ProductFilterForm(forms.Form):
+    """GET parameters shared by the shop, category and search pages."""
+
+    SORT_CHOICES = [
+        ("", "Newest first"),
+        ("price_asc", "Price: low to high"),
+        ("price_desc", "Price: high to low"),
+    ]
+
+    q = forms.CharField(max_length=100, required=False, widget=forms.HiddenInput)
+    sort = forms.ChoiceField(choices=SORT_CHOICES, required=False, label="Sort by")
+    category = forms.ModelChoiceField(
+        Category.objects.filter(is_active=True), to_field_name="slug",
+        required=False, empty_label="All categories",
+    )
+    condition = forms.ChoiceField(
+        choices=[("", "Any condition"), *Product.Condition.choices], required=False
+    )
+    min_price = forms.DecimalField(
+        min_value=0, max_digits=10, decimal_places=2, required=False,
+        label="Min price (₹)",
+    )
+    max_price = forms.DecimalField(
+        min_value=0, max_digits=10, decimal_places=2, required=False,
+        label="Max price (₹)",
+    )
+    in_stock = forms.BooleanField(required=False, label="In stock only")
+
+    def __init__(self, *args, without=(), **kwargs):
+        kwargs.setdefault("auto_id", "filter_%s")
+        super().__init__(*args, **kwargs)
+        for name in without:
+            del self.fields[name]
+        _add_bootstrap_classes(self)
+
+    def applied(self):
+        """The valid, non-empty filters; anything invalid is dropped."""
+        self.is_valid()
+        return {
+            name: value for name, value in self.cleaned_data.items()
+            if value not in (None, "", False)
+        }

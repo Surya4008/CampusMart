@@ -25,7 +25,7 @@ def checkout(request):
             except CheckoutError as exc:
                 messages.error(request, str(exc))
                 return redirect("cart:detail")
-            messages.success(request, f"Thank you! Order #{order.pk} was placed.")
+            messages.success(request, f"Thank you! Order {order.number} was placed.")
             return redirect(order.get_absolute_url())
     else:
         user = request.user
@@ -46,8 +46,9 @@ def order_list(request):
 
 
 @login_required
-def order_detail(request, pk):
+def order_detail(request, number):
     order = get_object_or_404(
-        Order.objects.prefetch_related("items__product"), pk=pk, user=request.user
+        Order.objects.prefetch_related("items__product", "items__seller"),
+        number=number, user=request.user
     )
     return render(request, "orders/detail.html", {"order": order})

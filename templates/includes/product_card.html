@@ -1,4 +1,4 @@
-{% load static %}
+{% load store_tags %}
 <div class="card h-100 product-card shadow-sm">
   <a href="{{ product.get_absolute_url }}" class="ratio ratio-1x1 bg-light d-block">
     {% if product.image %}
@@ -16,10 +16,13 @@
       {% endif %}
     </div>
     <h3 class="h6 card-title mb-1"><a href="{{ product.get_absolute_url }}" class="stretched-link-off text-reset text-decoration-none">{{ product.name }}</a></h3>
-    {% include "includes/stars.html" %}
+    {% if product.location %}<div class="small text-muted text-truncate"><i class="bi bi-geo-alt"></i> {{ product.location }}</div>{% endif %}
+    <div class="mt-1"><span class="badge cm-condition">{{ product.get_condition_display }}</span></div>
     <div class="mt-auto d-flex align-items-center justify-content-between pt-2">
       <span class="fw-bold fs-5">₹{{ product.price|floatformat:"2g" }}</span>
-      {% if product.in_stock %}
+      {% if product|sold_by:user %}
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'seller:product_edit' product.pk %}">Your listing</a>
+      {% elif product.in_stock %}
         <form method="post" action="{% url 'cart:add' product.pk %}" class="js-add-to-cart">{% csrf_token %}
           <input type="hidden" name="quantity" value="1">
           <input type="hidden" name="next" value="{{ request.get_full_path }}">

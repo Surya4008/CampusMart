@@ -1,0 +1,27 @@
+{# Filter sidebar + results, shared by the shop, category and search pages. #}
+<div class="row g-4">
+  <aside class="col-lg-3">
+    <button class="btn btn-outline-primary w-100 d-lg-none" type="button" data-bs-toggle="collapse" data-bs-target="#filters" aria-expanded="false" aria-controls="filters">
+      <i class="bi bi-sliders"></i> Sort and filter{% if filter_count %} ({{ filter_count }}){% endif %}
+    </button>
+    <div class="collapse d-lg-block mt-3 mt-lg-0" id="filters">
+      <form method="get" class="card shadow-sm"><div class="card-body">
+        {% for field in filters %}
+          {% if field.is_hidden %}{{ field }}
+          {% elif field.name == "in_stock" %}
+          <div class="form-check mb-3">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+          {% else %}
+          <div class="mb-3"><label class="form-label small fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>
+          {% endif %}
+        {% endfor %}
+        <button class="btn btn-primary w-100" type="submit">Apply</button>
+        {% if filter_count or applied.sort %}<a class="btn btn-link btn-sm w-100 mt-1" href="{{ request.path }}{% if applied.q %}?q={{ applied.q|urlencode }}{% endif %}">Clear filters</a>{% endif %}
+      </div></form>
+    </div>
+  </aside>
+  <div class="col-lg-9">
+    <p class="text-muted small">{{ page.paginator.count }} item{{ page.paginator.count|pluralize }} found</p>
+    {% include "includes/product_grid.html" with products=page.object_list grid_class="row-cols-lg-3" %}
+    {% include "includes/pagination.html" %}
+  </div>
+</div>

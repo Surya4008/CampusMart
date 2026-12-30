@@ -5,8 +5,9 @@ from io import BytesIO
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import Case, Q, Value, When
 from django.urls import reverse
 from django.utils.text import slugify
 from PIL import Image, ImageOps
@@ -48,6 +49,11 @@ def resize_to_square(file_obj, size=IMAGE_SIZE):
 class Category(models.Model):
     name = models.CharField(max_length=60, unique=True)
     slug = models.SlugField(max_length=70, unique=True)
+    is_active = models.BooleanField(
+        "active", default=True,
+        help_text="Untick to hide it from menus, filters and the sell form. "
+                  "Its products stay in the shop.",
+    )
 
     class Meta:
         ordering = ["name"]
@@ -79,6 +85,8 @@ class Category(models.Model):
 
 
 class ProductQuerySet(models.QuerySet):
+    SORT_FIELDS = {"price_asc": "price", "price_desc": "-price"}
+
     def public(self):
         """Products anyone may see and buy: approved and available."""
         return self.filter(status=Product.Status.APPROVED, available=True)
@@ -89,12 +97,47 @@ class ProductQuerySet(models.QuerySet):
     def student_listings(self):
         return self.filter(seller__isnull=False)
 
+    def featured(self):
+        """Featured products that can actually be bought."""
+        return self.public().filter(is_featured=True, stock__gt=0)
+
+    def matching(self, query="", category=None, condition=None, min_price=None,
+                 max_price=None, in_stock=False):
+        products = self
+        for term in query.split():
+            products = products.filter(
+                Q(name__icontains=term) | Q(description__icontains=term)
+            )
+        if category:
+            products = products.filter(category=category)
+        if condition:
+            products = products.filter(condition=condition)
+        if min_price is not None:
+            products = products.filter(price__gte=min_price)
+        if max_price is not None:
+            products = products.filter(price__lte=max_price)
+        if in_stock:
+            products = products.filter(stock__gt=0)
+        return products
+
+    def sorted_for_shop(self, sort=None):
+        """In-stock items first, then by price or newest (the default)."""
+        sold_out_last = Case(When(stock__gt=0, then=Value(0)), default=Value(1))
+        fields = [self.SORT_FIELDS[sort]] if sort in self.SORT_FIELDS else []
+        return self.order_by(sold_out_last, *fields, "-created", "-pk")
+
 
 class Product(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending review"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
+
+    class Condition(models.TextChoices):
+        NEW = "new", "Brand new"
+        LIKE_NEW = "like_new", "Like new"
+        GOOD = "good", "Good"
+        FAIR = "fair", "Fair"
 
     category = models.ForeignKey(
         Category, related_name="products", on_delete=models.PROTECT
@@ -111,18 +154,15 @@ class Product(models.Model):
     name = models.CharField(max_length=150)
     slug = models.SlugField(max_length=170, unique=True)
     description = models.TextField(blank=True)
+    # Optional here for official store items; required on the student form.
+    location = models.CharField(max_length=120, blank=True)
+    condition = models.CharField(max_length=10, choices=Condition.choices)
     price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
     image = models.ImageField(upload_to="products/%Y/%m/", blank=True)
-    rating = models.DecimalField(
-        max_digits=2,
-        decimal_places=1,
-        default=Decimal("0.0"),
-        validators=[MinValueValidator(0), MaxValueValidator(5)],
-    )
     stock = models.PositiveIntegerField(default=1)
     is_featured = models.BooleanField(default=False)
     available = models.BooleanField(default=True)
@@ -171,6 +211,11 @@ class Product(models.Model):
     def is_public(self):
         return self.status == self.Status.APPROVED and self.available
 
+    def is_sold_by(self, user):
+        # Official products have no seller, so nobody "owns" those.
+        return bool(user.is_authenticated and self.seller_id
+                    and self.seller_id == user.pk)
+
     @property
     def in_stock(self):
         return self.stock > 0
@@ -183,25 +228,10 @@ class Product(models.Model):
             return "low"
         return "ok"
 
-    @property
-    def star_list(self):
-        """List of 'full' / 'half' / 'empty' for rendering 5 stars."""
-        stars = []
-        value = float(self.rating)
-        for i in range(1, 6):
-            if value >= i:
-                stars.append("full")
-            elif value >= i - 0.5:
-                stars.append("half")
-            else:
-                stars.append("empty")
-        return stars
-
     def visible_to(self, user):
         """Public products, plus the owner's own pending/rejected listing."""
         if self.is_public:
             return True
         return bool(
-            user.is_authenticated
-            and (user.is_staff or (self.seller_id and self.seller_id == user.id))
+            user.is_authenticated and (user.is_staff or self.is_sold_by(user))
         )
