@@ -15,6 +15,7 @@ import sys
 import warnings
 from pathlib import Path
 
+import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
@@ -24,6 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 TESTING = len(sys.argv) > 1 and sys.argv[1] == "test"
+ON_VERCEL = bool(os.environ.get("VERCEL"))  # set by Vercel itself
 
 
 def env_bool(name, default=False):
@@ -56,6 +58,9 @@ if not SECRET_KEY:
         )
 
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
+# The addresses Vercel gives this deployment.
+for _name in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL"):
+    ALLOWED_HOSTS += env_list(_name)
 
 # Public origins (scheme + host) that may POST forms, e.g.
 # "https://campusmart.example.edu". Without this, Django's CSRF origin check
@@ -121,11 +126,28 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # ---------------------------------------------------------------------------
 # Database
+# DATABASE_URL (set by Vercel's database integration) wins if present. Otherwise
 # DB_ENGINE: sqlite (default, development), mysql (MariaDB/MySQL), postgresql
 # ---------------------------------------------------------------------------
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 DB_ENGINE = os.environ.get("DB_ENGINE", "sqlite").lower()
+DB_CONN_MAX_AGE = int(os.environ.get("DB_CONN_MAX_AGE", "60"))
 
-if DB_ENGINE == "sqlite":
+if DATABASE_URL:
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=DB_CONN_MAX_AGE,
+            conn_health_checks=True,
+            # Hosted PostgreSQL is reached through a pooler that lacks these.
+            disable_server_side_cursors=True,
+        )
+    }
+elif ON_VERCEL and DB_ENGINE == "sqlite":
+    raise ImproperlyConfigured(
+        "DATABASE_URL must be set on Vercel: SQLite data would be lost there."
+    )
+elif DB_ENGINE == "sqlite":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -142,7 +164,7 @@ elif DB_ENGINE in {"mysql", "mariadb", "postgresql", "postgres"}:
             "PASSWORD": os.environ.get("DB_PASSWORD", ""),
             "HOST": os.environ.get("DB_HOST", "localhost"),
             "PORT": os.environ.get("DB_PORT", ""),
-            "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
+            "CONN_MAX_AGE": DB_CONN_MAX_AGE,
         }
     }
     if backend == "mysql":
@@ -264,8 +286,21 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
 
+# Photos go to Vercel Blob when its token is set, otherwise to MEDIA_ROOT.
+BLOB_READ_WRITE_TOKEN = os.environ.get("BLOB_READ_WRITE_TOKEN", "")
+if ON_VERCEL and not BLOB_READ_WRITE_TOKEN:
+    raise ImproperlyConfigured(
+        "BLOB_READ_WRITE_TOKEN must be set on Vercel, or photo uploads would fail."
+    )
+
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "default": {
+        "BACKEND": (
+            "store.storage.VercelBlobStorage"
+            if BLOB_READ_WRITE_TOKEN and not TESTING
+            else "django.core.files.storage.FileSystemStorage"
+        )
+    },
     "staticfiles": {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"

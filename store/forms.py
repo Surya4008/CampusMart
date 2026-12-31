@@ -1,7 +1,12 @@
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
 from django.db.models import Q
 
 from .models import Category, Product
+
+# Vercel refuses requests over 4.5 MB. static/js/photo-resize.js shrinks bigger
+# photos in the browser before they are sent.
+MAX_PHOTO_BYTES = 4 * 1024 * 1024
 
 
 def _add_bootstrap_classes(form):
@@ -44,7 +49,14 @@ class ProductForm(forms.ModelForm):
         )
         self.fields["category"].empty_label = "Choose a category"
         self.fields["image"].help_text = "Resized to 600×600 automatically."
+        self.fields["image"].widget.attrs["data-max-bytes"] = MAX_PHOTO_BYTES
         _add_bootstrap_classes(self)
+
+    def clean_image(self):
+        image = self.cleaned_data.get("image")
+        if isinstance(image, UploadedFile) and image.size > MAX_PHOTO_BYTES:
+            raise forms.ValidationError("Choose a photo smaller than 4 MB.")
+        return image
 
 
 class ProductFilterForm(forms.Form):

@@ -24,7 +24,7 @@ Open http://127.0.0.1:8000/ and the admin at http://127.0.0.1:8000/admin/.
 ## Run the tests
 
 ```bash
-python manage.py test            # 237 tests
+python manage.py test            # 244 tests
 ```
 
 ## Project layout
@@ -94,8 +94,10 @@ See `.env.example`. Important values:
 * `CAMPUSMART_CONTACT_EMAIL`: public contact address. Blank hides every e-mail link.
 * `DB_ENGINE` (`sqlite`, `mysql`, `postgresql`) and `DB_NAME`, `DB_USER`,
   `DB_PASSWORD`, `DB_HOST`, `DB_PORT`. For MariaDB/MySQL install with
-  `REQS=requirements-mysql.txt ./setup.sh`; for PostgreSQL use
-  `requirements-postgres.txt`.
+  `REQS=requirements-mysql.txt ./setup.sh`; the PostgreSQL driver is in
+  `requirements.txt`.
+* `DATABASE_URL`: PostgreSQL connection string; replaces the `DB_*` values.
+* `BLOB_READ_WRITE_TOKEN`: stores photos in Vercel Blob instead of `MEDIA_ROOT`.
 * `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`,
   `GOOGLE_ALLOWED_DOMAINS` (`klu.ac.in`, or `*.ac.in` for any subdomain).
   **Empty means nobody can sign in with Google** (fails closed). The Google
@@ -115,7 +117,50 @@ already belongs to an account, Google is linked to it and any password set befor
 the e-mail was verified is removed. Unverified Google e-mails are refused, and the domain check runs on every login, so
 removing a domain locks out its returning users too.
 
-## Production
+## Deploying on Vercel
+
+Vercel keeps no files between requests, so the database is hosted PostgreSQL
+(Neon) and photos go to Vercel Blob. Without either one the build stops with a
+message naming the missing variable.
+
+1. In the Vercel project, open *Storage* and create:
+   * a **Neon** database in Singapore. It sets `DATABASE_URL` and
+     `DATABASE_URL_UNPOOLED`.
+   * a **public Blob** store, with "Add a read-write token env var to this
+     connection" ticked. It sets `BLOB_READ_WRITE_TOKEN`.
+2. In *Settings → Environment Variables*, tick "Enable access to System
+   Environment Variables" and add for Production:
+
+   | Variable | Value |
+   |----------|-------|
+   | `DJANGO_SECRET_KEY` | a new random key, not the one in `.env` |
+   | `CHAT_ENCRYPTION_KEY` | the **same** key as `.env`, or copied messages can't be read |
+   | `DJANGO_DEBUG` | `false` |
+   | `ALLOWED_HOSTS` | the site's domain, without `https://` |
+   | `CSRF_TRUSTED_ORIGINS` | the same domain with `https://` |
+   | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_ALLOWED_DOMAINS`, `STUDENT_EMAIL_DOMAIN` | as in `.env` |
+   | `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | needed for password-reset e-mail; without them reset links only appear in Vercel's logs |
+
+3. Push to `main`. Production builds run the migrations
+   (`deploy/vercel_build.sh`); Vercel runs `collectstatic`.
+4. Add `https://<domain>/accounts/google/login/callback/` to the Google client.
+
+To copy the local data once, right after the first deployment and before anyone
+uses the live site:
+
+```bash
+python manage.py dumpdata --natural-foreign -e contenttypes -e auth.permission \
+        -e sessions -e admin.logentry -o campusmart-data.json
+DATABASE_URL='<DATABASE_URL_UNPOOLED value>' python manage.py loaddata campusmart-data.json
+BLOB_READ_WRITE_TOKEN='<token>' python manage.py copy_media_to_blob
+rm campusmart-data.json          # contains e-mail addresses and password hashes
+```
+
+Don't put the live `DATABASE_URL` in `.env`: local work would then change the
+live site. Uploads are limited to 4 MB; the sell form shrinks larger photos in
+the browser, the admin does not.
+
+## Production on your own server
 
 ```bash
 ./setup.sh                                  # install → migrate → collectstatic
@@ -131,6 +176,6 @@ gunicorn -c gunicorn.conf.py config.wsgi    # never runserver in production
 
 ## Roadmap
 
-DRF API for a mobile app, PostgreSQL with pooling, Redis for sessions, carts and
+DRF API for a mobile app, Redis for sessions, carts and
 Celery, Elasticsearch search, UPI payments, reviews on
 completed orders, e-mail notifications, per-college tenancy, and a CDN for images.

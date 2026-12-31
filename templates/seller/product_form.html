@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if is_new %}Sell an item{% else %}Edit {{ product.name }}{% endif %}{% endblock %}
 {% block content %}
 <div class="container mt-4" style="max-width:720px">
@@ -15,3 +16,4 @@
   </div></div>
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/photo-resize.js' %}"></script>{% endblock %}

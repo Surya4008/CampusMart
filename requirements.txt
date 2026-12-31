@@ -5,3 +5,7 @@ gunicorn>=23.0
 whitenoise>=6.8
 python-dotenv>=1.0
 cryptography>=44.0
+# PostgreSQL and photo storage, used on Vercel
+psycopg[binary]>=3.2
+dj-database-url>=3.0
+vercel-blob>=0.6,<1.0

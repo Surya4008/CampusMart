@@ -8,3 +8,5 @@ staticfiles/
 student_credentials.csv
 db.sqlite3.backup-*
 client_secret*.json
+.vercel/
+campusmart-data.json
