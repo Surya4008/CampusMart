@@ -57,7 +57,7 @@ def product_create(request):
         product.save()
         messages.success(
             request,
-            f"“{product.name}” was submitted and is waiting for admin approval.",
+            f"“{product.name}” was submitted. An admin will review it before it appears in the shop.",
         )
         return redirect("seller:dashboard")
     return render(request, "seller/product_form.html", {"form": form, "is_new": True})
@@ -74,7 +74,9 @@ def product_edit(request, pk):
         product.rejected_reason = ""
         product.save()
         messages.success(
-            request, f"“{product.name}” was updated and sent for re-approval."
+            request,
+            f"“{product.name}” was updated. An admin will review it before it "
+            "appears in the shop again.",
         )
         return redirect("seller:dashboard")
     return render(

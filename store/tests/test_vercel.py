@@ -136,9 +136,12 @@ class PhotoSizeTests(TestCase):
             "description": "Works", "location": "Hostel B", "price": "10", "stock": 1,
         }
         url = reverse("seller:product_create")
+        # The review message belongs after submitting, not on the empty form.
+        self.assertNotContains(self.client.get(url), "review")
         with mock.patch("store.forms.MAX_PHOTO_BYTES", 100):
             response = self.client.post(url, {**data, "image": image_file()})
         self.assertContains(response, "Choose a photo smaller than 4 MB.")
         self.assertFalse(Product.objects.exists())
-        self.client.post(url, {**data, "image": image_file()})
+        response = self.client.post(url, {**data, "image": image_file()}, follow=True)
+        self.assertContains(response, "An admin will review it")
         self.assertTrue(Product.objects.get().image)

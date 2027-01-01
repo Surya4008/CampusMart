@@ -149,11 +149,7 @@ To copy the local data once, right after the first deployment and before anyone
 uses the live site:
 
 ```bash
-python manage.py dumpdata --natural-foreign -e contenttypes -e auth.permission \
-        -e sessions -e admin.logentry -o campusmart-data.json
-DATABASE_URL='<DATABASE_URL_UNPOOLED value>' python manage.py loaddata campusmart-data.json
-BLOB_READ_WRITE_TOKEN='<token>' python manage.py copy_media_to_blob
-rm campusmart-data.json          # contains e-mail addresses and password hashes
+bash deploy/copy_data_to_live.sh   # asks for DATABASE_URL_UNPOOLED and BLOB_READ_WRITE_TOKEN
 ```
 
 Don't put the live `DATABASE_URL` in `.env`: local work would then change the
