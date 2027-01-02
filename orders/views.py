@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from accounts.students import verified_student_required
 from cart.cart import Cart
 
 from .forms import CheckoutForm
@@ -9,7 +10,7 @@ from .models import Order
 from .services import CheckoutError, place_order
 
 
-@login_required
+@verified_student_required
 def checkout(request):
     cart = Cart(request)
     items = cart.items()
@@ -48,7 +49,7 @@ def order_list(request):
 @login_required
 def order_detail(request, number):
     order = get_object_or_404(
-        Order.objects.prefetch_related("items__product", "items__seller"),
+        Order.objects.prefetch_related("items__product", "items__seller__student_profile"),
         number=number, user=request.user
     )
     return render(request, "orders/detail.html", {"order": order})

@@ -1,8 +1,11 @@
+from django import forms
 from django.contrib import admin
 from django.db.models import Count
 from django.utils.html import format_html
 
-from .models import Category, Product
+from .forms import PhotoField
+from .models import Category, Product, ProductImage
+from .photos import MAX_PHOTOS
 
 
 @admin.register(Category)
@@ -54,6 +57,37 @@ class OwnerFilter(admin.SimpleListFilter):
         return queryset
 
 
+class ProductImageForm(forms.ModelForm):
+    image = PhotoField(label="Photo")
+
+    class Meta:
+        model = ProductImage
+        fields = ["image", "order"]
+
+
+class ProductImageInline(admin.TabularInline):
+    model = ProductImage
+    form = ProductImageForm
+    fields = ["preview", "image", "order"]
+    readonly_fields = ["preview"]
+    min_num = 1
+    max_num = MAX_PHOTOS
+    extra = 0
+
+    def get_formset(self, request, obj=None, **kwargs):
+        # A product that never had a photo can still be edited without one.
+        needs_photo = obj is None or obj.photos.exists()
+        return super().get_formset(
+            request, obj, validate_min=needs_photo, validate_max=True, **kwargs
+        )
+
+    @admin.display(description="Preview")
+    def preview(self, obj):
+        if obj.image:
+            return format_html('<img src="{}" width="120" alt="">', obj.image.url)
+        return "—"
+
+
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     list_display = [
@@ -66,9 +100,10 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = ["status", OwnerFilter, StockStatusFilter, "available",
                    "is_featured", "condition", "category"]
     list_select_related = ["category", "seller"]
-    search_fields = ["name", "description", "seller__username"]
+    search_fields = ["name", "description", "seller__username", "seller__email"]
     prepopulated_fields = {"slug": ("name",)}
-    readonly_fields = ["image_preview", "created", "updated"]
+    readonly_fields = ["created", "updated"]
+    inlines = [ProductImageInline]
     autocomplete_fields = ["category"]
     raw_id_fields = ["seller"]
     actions = [
@@ -79,7 +114,6 @@ class ProductAdmin(admin.ModelAdmin):
         (None, {"fields": ["name", "slug", "category", "seller", "description",
                            "condition", "location"]}),
         ("Pricing & stock", {"fields": ["price", "stock"]}),
-        ("Image", {"fields": ["image", "image_preview"]}),
         ("Visibility", {"fields": ["available", "is_featured", "status",
                                    "rejected_reason"]}),
         ("Timestamps", {"fields": ["created", "updated"], "classes": ["collapse"]}),
@@ -94,15 +128,13 @@ class ProductAdmin(admin.ModelAdmin):
             )
         return "—"
 
-    @admin.display(description="Preview")
-    def image_preview(self, obj):
-        if obj.image:
-            return format_html('<img src="{}" width="240">', obj.image.url)
-        return "No image"
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        form.instance.sync_cover()
 
-    @admin.display(description="Seller", ordering="seller__username")
+    @admin.display(description="Seller", ordering="seller__email")
     def seller_display(self, obj):
-        return obj.seller.username if obj.seller else "CampusMart Store"
+        return (obj.seller.email or obj.seller.username) if obj.seller else "CampusMart Store"
 
     @admin.display(description="Stock status")
     def stock_badge(self, obj):

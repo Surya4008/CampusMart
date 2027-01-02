@@ -117,6 +117,7 @@ TEMPLATES = [
                 "store.context_processors.site",
                 "cart.context_processors.cart",
                 "chat.context_processors.chat",
+                "accounts.context_processors.student",
             ],
         },
     },
@@ -188,6 +189,8 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 AUTHENTICATION_BACKENDS = [
+    "accounts.backends.EmailBackend",
+    # Usernames, used only by staff on the admin login page.
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
@@ -198,12 +201,13 @@ LOGOUT_REDIRECT_URL = "store:home"
 
 SITE_ID = 1
 
-# allauth is used only for "Continue with College Google Account". Classic
-# username/password auth uses Django's own views (accounts app).
+# allauth is used only for "Continue with College Google Account". E-mail
+# and password auth uses Django's own views (accounts app).
 SOCIALACCOUNT_ONLY = True
 ACCOUNT_EMAIL_VERIFICATION = "none"
 ACCOUNT_LOGIN_METHODS = {"username"}
 ACCOUNT_SIGNUP_FIELDS = ["username*", "email*"]
+ACCOUNT_USER_DISPLAY = "accounts.students.display_name"
 SOCIALACCOUNT_AUTO_SIGNUP = True
 SOCIALACCOUNT_LOGIN_ON_GET = False  # Login starts with a CSRF-protected POST.
 SOCIALACCOUNT_ADAPTER = "accounts.adapters.CollegeSocialAccountAdapter"
@@ -245,15 +249,18 @@ SOCIALACCOUNT_PROVIDERS = {
 # Domain used by the roster command for generated e-mail addresses.
 STUDENT_EMAIL_DOMAIN = os.environ.get("STUDENT_EMAIL_DOMAIN", "college.edu")
 
-# Domains allowed to register with a username and password. Same rules as the
-# Google gate; falls back to STUDENT_EMAIL_DOMAIN if that list is empty.
-REGISTRATION_ALLOWED_DOMAINS = GOOGLE_ALLOWED_DOMAINS or [STUDENT_EMAIL_DOMAIN]
+# Domains that count as college addresses, for signing up and for verification.
+# Same rules as GOOGLE_ALLOWED_DOMAINS.
+ALLOWED_COLLEGE_DOMAINS = env_list("ALLOWED_COLLEGE_DOMAINS", "klu.ac.in")
 
 # ---------------------------------------------------------------------------
 # E-mail (password reset). Without EMAIL_HOST, messages are printed in the
 # terminal running the server instead of being sent.
 # ---------------------------------------------------------------------------
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+# False on a live site without a mail server: pages then say so instead of
+# promising an e-mail that never arrives.
+EMAIL_ENABLED = bool(EMAIL_HOST) or DEBUG or TESTING
 EMAIL_PORT = int(os.environ.get("EMAIL_PORT") or 587)
 EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
@@ -333,6 +340,9 @@ if not CHAT_ENCRYPTION_KEYS:
             hashlib.sha256(b"campusmart-chat" + SECRET_KEY.encode()).digest()
         ).decode()
     ]
+
+# Read the visitor's address from the proxy (Vercel or Caddy) on a live site.
+TRUST_PROXY_HEADERS = not DEBUG and not TESTING
 
 # Cart
 CART_SESSION_KEY = "cart"

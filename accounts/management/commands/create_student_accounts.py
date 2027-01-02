@@ -5,7 +5,7 @@
 
 The roster is a text or CSV file with one roll number per line (first column
 is used; a header row such as "roll" is skipped). For each roll number:
-username = roll number (lower-case), email = roll@<domain>, and a random
+email = roll@<domain> (lower-case), which is also the login, and a random
 strong password. New credentials are written to the output CSV. Re-running
 is safe: existing accounts are skipped and never get a new password unless
 --reset-existing is passed.
@@ -23,6 +23,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+
+from accounts.students import generate_username
 
 ROLL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,149}$")
 HEADER_WORDS = {"roll", "roll_no", "rollno", "roll number", "roll_number", "username"}
@@ -72,7 +74,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--output",
             default="student_credentials.csv",
-            help="Where to write the new usernames/passwords (CSV)",
+            help="Where to write the new emails/passwords (CSV)",
         )
         parser.add_argument(
             "--reset-existing",
@@ -97,19 +99,22 @@ class Command(BaseCommand):
                 if not ROLL_RE.match(roll):
                     invalid.append(roll)
                     continue
-                username = roll.lower()
-                email = f"{username}@{domain}"
-                user = User.objects.filter(username__iexact=username).first()
+                email = f"{roll.lower()}@{domain}"
+                # Older rosters used the roll number as the username.
+                user = (
+                    User.objects.filter(email__iexact=email).first()
+                    or User.objects.filter(username__iexact=roll).first()
+                )
                 if user and not opts["reset_existing"]:
-                    skipped.append(username)
+                    skipped.append(email)
                     continue
                 password = generate_password()
                 if user is None:
-                    user = User(username=username, email=email)
+                    user = User(username=generate_username(), email=email)
                     validate_password(password, user)
                     user.set_password(password)
                     user.save()
-                    created.append((username, email, password))
+                    created.append((email, password))
                 else:
                     try:
                         validate_password(password, user)
@@ -117,14 +122,14 @@ class Command(BaseCommand):
                         password = generate_password(18)
                     user.set_password(password)
                     user.save(update_fields=["password"])
-                    reset.append((username, user.email or email, password))
+                    reset.append((user.email or email, password))
 
         rows = created + reset
         if rows:
             output = Path(opts["output"])
             with open(output, "w", newline="", encoding="utf-8") as fh:
                 writer = csv.writer(fh)
-                writer.writerow(["username", "email", "password"])
+                writer.writerow(["email", "password"])
                 writer.writerows(rows)
             output.chmod(0o600)
             self.stdout.write(f"Credentials written to {output}")

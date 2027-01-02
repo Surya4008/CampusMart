@@ -8,17 +8,21 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
+from accounts.students import mark_verified
 from store.models import Category, Product
 
 _seq = itertools.count(1)
 PASSWORD = "Campus-Pass-2026!"
 
 
-def make_user(username=None, password=PASSWORD, **extra):
+def make_user(username=None, password=PASSWORD, verified=True, **extra):
     User = get_user_model()
     username = username or f"student{next(_seq)}"
     extra.setdefault("email", f"{username}@college.edu")
-    return User.objects.create_user(username=username, password=password, **extra)
+    user = User.objects.create_user(username=username, password=password, **extra)
+    if verified:
+        mark_verified(user, user.email)
+    return user
 
 
 def make_admin(username="admin"):
@@ -59,10 +63,10 @@ def make_listing(seller, status=Product.Status.APPROVED, **kwargs):
 
 
 def image_file(size=(1200, 800), mode="RGB", fmt="PNG", name="photo.png",
-               colour=(200, 30, 30)):
+               colour=(200, 30, 30), **save_options):
     if mode == "RGBA":
         colour = (*colour, 128)
     img = Image.new(mode, size, colour)
     buf = BytesIO()
-    img.save(buf, format=fmt)
+    img.save(buf, format=fmt, **save_options)
     return SimpleUploadedFile(name, buf.getvalue(), content_type=f"image/{fmt.lower()}")

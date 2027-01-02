@@ -42,12 +42,12 @@ class SeedCommandTests(TestCase):
         rejected = Product.objects.get(status="rejected")
         self.assertTrue(rejected.rejected_reason)
 
-    def test_pillow_images_are_600_square(self):
+    def test_pillow_images_are_1000_square(self):
         seed("--no-students")
         p = Product.objects.exclude(image="").first()
         self.assertIsNotNone(p)
         with Image.open(p.image.path) as img:
-            self.assertEqual(img.size, (600, 600))
+            self.assertEqual(img.size, (1000, 1000))
 
     def test_featured_and_out_of_stock_present(self):
         seed("--no-images", "--no-students")

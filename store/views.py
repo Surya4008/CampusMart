@@ -1,13 +1,16 @@
 from django.contrib.auth import get_user_model
 from django.http import Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from .catalog import browse, paginate
 from .models import Category, Product
 
+# What a product card shows about the category and seller.
+CARD_RELATIONS = ["category", "seller__student_profile"]
+
 
 def _public():
-    return Product.objects.public().select_related("category", "seller")
+    return Product.objects.public().select_related(*CARD_RELATIONS)
 
 
 def home(request):
@@ -15,9 +18,7 @@ def home(request):
         request,
         "store/home.html",
         {
-            "featured": Product.objects.featured().select_related(
-                "category", "seller"
-            )[:8],
+            "featured": Product.objects.featured().select_related(*CARD_RELATIONS)[:8],
             "latest": _public().sorted_for_shop()[:8],
             "categories": Category.objects.filter(is_active=True),
         },
@@ -38,7 +39,7 @@ def category_detail(request, slug):
 
 def product_detail(request, slug):
     product = get_object_or_404(
-        Product.objects.select_related("category", "seller"), slug=slug
+        Product.objects.select_related(*CARD_RELATIONS), slug=slug
     )
     if not product.visible_to(request.user):
         raise Http404("Product not found")
@@ -71,8 +72,16 @@ def search(request):
     )
 
 
-def seller_profile(request, username):
+def old_seller_profile(request, username):
     seller = get_object_or_404(get_user_model(), username=username, is_active=True)
+    return redirect("seller:profile", seller.pk)
+
+
+def seller_profile(request, user_id):
+    seller = get_object_or_404(
+        get_user_model().objects.select_related("student_profile"),
+        pk=user_id, is_active=True,
+    )
     products = _public().filter(seller=seller)
     return render(
         request,

@@ -16,7 +16,7 @@
           {% for item in order.items.all %}
           <tr>
             <td>{% if item.product and item.product.is_public %}<a href="{{ item.product.get_absolute_url }}">{{ item.product_name }}</a>{% else %}{{ item.product_name }}{% endif %}
-              {% if item.seller %}<div><a class="small" href="{% url 'chat:thread' item.seller.username %}{% if item.product_id %}?product={{ item.product_id }}{% endif %}"><i class="bi bi-chat-dots"></i> Message seller</a></div>{% endif %}</td>
+              {% if item.seller %}<div><a class="small" data-chat-user="{{ item.seller_id }}" data-chat-product="{{ item.product_id|default:'' }}" href="{% url 'chat:thread' item.seller_id %}{% if item.product_id %}?product={{ item.product_id }}{% endif %}"><i class="bi bi-chat-dots"></i> Message seller</a></div>{% endif %}</td>
             <td class="text-end">₹{{ item.unit_price|floatformat:"2g" }}</td>
             <td class="text-end">{{ item.quantity }}</td>
             <td class="text-end">₹{{ item.line_total|floatformat:"2g" }}</td>

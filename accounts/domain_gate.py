@@ -1,15 +1,13 @@
-"""College e-mail domain gate for Google sign-in.
+"""College e-mail domain gate.
 
-Patterns come from settings.GOOGLE_ALLOWED_DOMAINS:
+Patterns come from settings.GOOGLE_ALLOWED_DOMAINS (who may use Google sign-in)
+or settings.ALLOWED_COLLEGE_DOMAINS (sign-up and verification):
   "klu.ac.in"  -> exactly klu.ac.in
   "*.ac.in"    -> any subdomain of ac.in (klu.ac.in, cse.klu.ac.in, ...)
 An empty list allows nobody: the gate fails closed.
 """
 
-import re
-
 from django.conf import settings
-from django.contrib.auth import get_user_model
 
 
 def email_domain(email):
@@ -37,16 +35,3 @@ def is_allowed_email(email, patterns=None):
         return False
     domain = email_domain(email)
     return any(domain_matches(domain, p) for p in patterns)
-
-
-def username_from_email(email):
-    """'21CS042@klu.ac.in' -> '21cs042' (unique: adds 2, 3... on clashes)."""
-    User = get_user_model()
-    local = (email or "").split("@", 1)[0].lower()
-    base = re.sub(r"[^\w.+-]", "", local)[:140] or "student"
-    candidate = base
-    n = 2
-    while User.objects.filter(username__iexact=candidate).exists():
-        candidate = f"{base}{n}"
-        n += 1
-    return candidate

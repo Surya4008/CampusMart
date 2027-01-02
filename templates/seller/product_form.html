@@ -5,8 +5,9 @@
 <div class="container mt-4" style="max-width:720px">
   <h1 class="h3 fw-bold mb-3">{% if is_new %}Sell an item{% else %}Edit listing{% endif %}</h1>
   <div class="card shadow-sm"><div class="card-body">
-    <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
-      {% include "includes/form_fields.html" %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      {% include "includes/form_fields.html" with skip="photos" %}
+      {% include "seller/_photo_fields.html" %}
       <div class="d-flex gap-2">
         <button class="btn btn-primary" type="submit">{% if is_new %}Submit for approval{% else %}Save and resubmit{% endif %}</button>
         <a class="btn btn-outline-secondary" href="{% url 'seller:dashboard' %}">Cancel</a>
@@ -15,4 +16,4 @@
   </div></div>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/photo-resize.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/photo-picker.js' %}"></script>{% endblock %}

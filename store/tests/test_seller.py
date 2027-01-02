@@ -18,6 +18,7 @@ def listing_data(category=None, **extra):
         "condition": "good",
         "price": "350.00",
         "stock": "1",
+        "photos": image_file(),
     }
     data.update(extra)
     return data
@@ -36,7 +37,7 @@ class SellerAccessTests(TestCase):
         self.assertEqual(resolve("/seller/").url_name, "dashboard")
         self.assertEqual(resolve("/seller/orders/").url_name, "orders")
         self.assertEqual(resolve("/seller/products/new/").url_name, "product_create")
-        self.assertEqual(resolve("/seller/someone/").url_name, "profile")
+        self.assertEqual(resolve("/seller/u/7/").url_name, "profile")
 
     def test_user_named_orders_does_not_hijack_route(self):
         make_user("orders")
@@ -148,12 +149,11 @@ class ListingCreateTests(TestCase):
         self.assertRedirects(r, reverse("seller:dashboard"))
 
     def test_uploaded_image_resized(self):
-        data = listing_data(self.cat)
-        data["image"] = image_file(size=(1000, 400))
+        data = listing_data(self.cat, photos=image_file(size=(1000, 400)))
         self.client.post(reverse("seller:product_create"), data)
         p = Product.objects.get(name="Used Drafter")
         with Image.open(p.image.path) as img:
-            self.assertEqual(img.size, (600, 600))
+            self.assertEqual(img.size, (1000, 1000))
 
     def test_invalid_price_rejected(self):
         r = self.client.post(reverse("seller:product_create"),

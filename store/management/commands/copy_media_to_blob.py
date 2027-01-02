@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from django.core.management.base import BaseCommand, CommandError
 
-from store.models import Product
+from store.models import Product, ProductImage
 from store.storage import VercelBlobStorage
 
 
@@ -18,8 +18,11 @@ class Command(BaseCommand):
         remote = VercelBlobStorage()
         copied = skipped = 0
         missing = []
-        names = Product.objects.exclude(image="").values_list("image", flat=True)
-        for name in sorted(set(names)):
+        names = {
+            name for model in (Product, ProductImage)
+            for name in model.objects.exclude(image="").values_list("image", flat=True)
+        }
+        for name in sorted(names):
             if not local.exists(name):
                 missing.append(name)
             elif remote.exists(name):

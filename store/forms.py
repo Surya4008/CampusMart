@@ -1,12 +1,11 @@
 from django import forms
-from django.core.files.uploadedfile import UploadedFile
+from django.db import transaction
 from django.db.models import Q
 
 from .models import Category, Product
+from .photos import MAX_PHOTO_BYTES, MAX_PHOTOS, process_photo
 
-# Vercel refuses requests over 4.5 MB. static/js/photo-resize.js shrinks bigger
-# photos in the browser before they are sent.
-MAX_PHOTO_BYTES = 4 * 1024 * 1024
+ACCEPT = "image/jpeg,image/png,image/webp,image/gif"
 
 
 def _add_bootstrap_classes(form):
@@ -20,13 +19,52 @@ def _add_bootstrap_classes(form):
         field.widget.attrs.setdefault("class", css)
 
 
+class PhotoField(forms.FileField):
+    """One uploaded photo, checked and made square."""
+
+    def clean(self, data, initial=None):
+        file = super().clean(data, initial)
+        return process_photo(file) if data and file else file
+
+
+class MultiplePhotoInput(forms.FileInput):
+    allow_multiple_selected = True
+
+    def value_from_datadict(self, data, files, name):
+        return files.getlist(name) if hasattr(files, "getlist") else files.get(name)
+
+
+class MultiplePhotoField(PhotoField):
+    """Up to MAX_PHOTOS uploaded photos, as a list."""
+
+    widget = MultiplePhotoInput
+
+    def clean(self, data, initial=None):
+        files = data or []
+        if len(files) > MAX_PHOTOS:
+            raise forms.ValidationError(f"Add up to {MAX_PHOTOS} photos.")
+        cleaned = [super(MultiplePhotoField, self).clean(file) for file in files]
+        if sum(file.size for file in files) > MAX_PHOTO_BYTES:
+            raise forms.ValidationError(
+                "These photos are over 4 MB together. Choose smaller ones."
+            )
+        return cleaned
+
+
 class ProductForm(forms.ModelForm):
-    """Form students use to list an item. Status fields are never exposed."""
+    """Form students use to list an item. Status fields are never exposed.
+
+    Besides the new files in `photos`, the form reads position-<id> and remove
+    for each saved photo, and position-new-<n> for each new one. See
+    templates/seller/_photo_fields.html.
+    """
+
+    photos = MultiplePhotoField(required=False, label="Add photos")
 
     class Meta:
         model = Product
         fields = ["category", "name", "condition", "description", "location",
-                  "price", "stock", "image"]
+                  "price", "stock"]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 5}),
             "location": forms.TextInput(
@@ -48,15 +86,69 @@ class ProductForm(forms.ModelForm):
             Q(is_active=True) | Q(pk=self.instance.category_id)
         )
         self.fields["category"].empty_label = "Choose a category"
-        self.fields["image"].help_text = "Resized to 600×600 automatically."
-        self.fields["image"].widget.attrs["data-max-bytes"] = MAX_PHOTO_BYTES
+        self.saved_photos = []
+        if self.instance.pk:
+            self.instance.adopt_cover()
+            self.saved_photos = list(self.instance.photos.all())
+        self.fields["photos"].widget.attrs.update(
+            {"accept": ACCEPT, "aria-describedby": "photos-help"}
+        )
+        if not self.saved_photos:
+            self.fields["photos"].widget.attrs["required"] = True
         _add_bootstrap_classes(self)
 
-    def clean_image(self):
-        image = self.cleaned_data.get("image")
-        if isinstance(image, UploadedFile) and image.size > MAX_PHOTO_BYTES:
-            raise forms.ValidationError("Choose a photo smaller than 4 MB.")
-        return image
+    max_photos = MAX_PHOTOS
+    max_photo_bytes = MAX_PHOTO_BYTES
+
+    def _position(self, key, default):
+        value = self.data.get(f"position-{key}", "")
+        return int(value) if value.isdecimal() and len(value) < 4 else default
+
+    @property
+    def photo_tiles(self):
+        """The saved photos with the position and removal the seller chose."""
+        removed = self.data.getlist("remove") if self.is_bound else []
+        return [
+            {"photo": photo, "position": self._position(photo.pk, number),
+             "number": number, "removed": str(photo.pk) in removed}
+            for number, photo in enumerate(self.saved_photos, start=1)
+        ]
+
+    def clean(self):
+        cleaned = super().clean()
+        if "photos" not in cleaned:  # it already has an error
+            return cleaned
+        placed = []
+        for tile in self.photo_tiles:
+            if not tile["removed"]:
+                # Typing 1 puts a photo before the one already there, and typing
+                # a later number puts it after.
+                moved = tile["position"] - tile["number"]
+                tie = (moved > 0) - (moved < 0)
+                placed.append((tile["position"], tie, tile["photo"]))
+        for index, file in enumerate(cleaned["photos"]):
+            placed.append((self._position(f"new-{index}", 1000), 0, file))
+        placed.sort(key=lambda row: row[:2])
+        self.chosen_photos = [photo for _, _, photo in placed]
+        if not self.chosen_photos:
+            self.add_error("photos", "Add at least one photo.")
+        elif len(self.chosen_photos) > MAX_PHOTOS:
+            self.add_error(
+                "photos",
+                f"A listing can have up to {MAX_PHOTOS} photos. Remove some.",
+            )
+        return cleaned
+
+    @transaction.atomic
+    def save_listing(self, seller):
+        """Save the product and its photos, waiting for review again."""
+        product = self.save(commit=False)
+        product.seller = seller
+        product.status = Product.Status.PENDING
+        product.rejected_reason = ""
+        product.save()
+        product.set_photos(self.chosen_photos)
+        return product
 
 
 class ProductFilterForm(forms.Form):

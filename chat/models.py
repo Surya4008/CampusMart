@@ -88,4 +88,4 @@ class Message(models.Model):
 
 
 def thread_url(user):
-    return reverse("chat:thread", args=[user.username])
+    return reverse("chat:thread", args=[user.pk])

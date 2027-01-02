@@ -17,10 +17,8 @@ GOOGLE_PROVIDERS = {
 
 def reg_data(**extra):
     data = {
-        "username": "newstudent",
         "email": "newstudent@klu.ac.in",
-        "first_name": "New",
-        "last_name": "Student",
+        "full_name": "New Student",
         "password1": "Tr1cky-Campus-Pass",
         "password2": "Tr1cky-Campus-Pass",
     }
@@ -28,14 +26,14 @@ def reg_data(**extra):
     return data
 
 
-@override_settings(REGISTRATION_ALLOWED_DOMAINS=["klu.ac.in"])
+@override_settings(ALLOWED_COLLEGE_DOMAINS=["klu.ac.in"])
 class RegistrationTests(TestCase):
     url = reverse("accounts:register")
 
     def test_register_creates_and_logs_in(self):
         r = self.client.post(self.url, reg_data())
-        self.assertRedirects(r, reverse("store:home"))
-        user = User.objects.get(username="newstudent")
+        self.assertRedirects(r, reverse("accounts:verify"))
+        user = User.objects.get(email="newstudent@klu.ac.in")
         self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
 
     def test_short_password_rejected(self):
@@ -76,19 +74,19 @@ class LoginLogoutTests(TestCase):
 
     def test_login_success(self):
         r = self.client.post(reverse("accounts:login"),
-                             {"username": "asha", "password": PASSWORD})
+                             {"username": self.user.email, "password": PASSWORD})
         self.assertRedirects(r, reverse("store:home"))
         self.assertIn("_auth_user_id", self.client.session)
 
     def test_login_wrong_password(self):
         r = self.client.post(reverse("accounts:login"),
-                             {"username": "asha", "password": "nope-nope-nope"})
+                             {"username": self.user.email, "password": "nope-nope-nope"})
         self.assertEqual(r.status_code, 200)
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_login_next_redirect(self):
         r = self.client.post(reverse("accounts:login") + "?next=/seller/",
-                             {"username": "asha", "password": PASSWORD,
+                             {"username": self.user.email, "password": PASSWORD,
                               "next": "/seller/"})
         self.assertRedirects(r, "/seller/")
 

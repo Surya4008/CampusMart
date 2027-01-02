@@ -1,32 +1,31 @@
 {% load store_tags %}
-<div class="card h-100 product-card shadow-sm">
-  <a href="{{ product.get_absolute_url }}" class="ratio ratio-1x1 bg-light d-block">
+<div class="card h-100 product-card">
+  <a href="{{ product.get_absolute_url }}" class="ratio ratio-1x1 cm-photo" tabindex="-1" aria-hidden="true">
     {% if product.image %}
-      <img src="{{ product.image.url }}" class="card-img-top object-fit-cover" alt="{{ product.name }}" loading="lazy">
+      <img src="{{ product.image.url }}" class="object-fit-cover" alt="" loading="lazy">
     {% else %}
       <span class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image fs-1"></i></span>
     {% endif %}
   </a>
   <div class="card-body d-flex flex-column">
-    <div class="small mb-1">
-      {% if product.is_official %}
-        <span class="badge text-bg-primary"><i class="bi bi-patch-check-fill"></i> CampusMart Store</span>
-      {% else %}
-        <span class="text-muted">by <a href="{% url 'seller:profile' product.seller.username %}">{{ product.seller.username }}</a></span>
-      {% endif %}
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="cm-price">₹{{ product.price|floatformat:"2g" }}</span>
+      <span class="badge cm-condition">{{ product.get_condition_display }}</span>
     </div>
-    <h3 class="h6 card-title mb-1"><a href="{{ product.get_absolute_url }}" class="stretched-link-off text-reset text-decoration-none">{{ product.name }}</a></h3>
-    {% if product.location %}<div class="small text-muted text-truncate"><i class="bi bi-geo-alt"></i> {{ product.location }}</div>{% endif %}
-    <div class="mt-1"><span class="badge cm-condition">{{ product.get_condition_display }}</span></div>
-    <div class="mt-auto d-flex align-items-center justify-content-between pt-2">
-      <span class="fw-bold fs-5">₹{{ product.price|floatformat:"2g" }}</span>
+    <h3 class="card-title"><a href="{{ product.get_absolute_url }}" class="text-reset text-decoration-none">{{ product.name }}</a></h3>
+    <div class="cm-meta">
+      {% if product.is_official %}<i class="bi bi-patch-check-fill" aria-hidden="true"></i> CampusMart Store
+      {% else %}by {% include "includes/seller_link.html" with seller=product.seller %}{% endif %}
+    </div>
+    {% if product.location %}<div class="cm-meta text-truncate"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ product.location }}</div>{% endif %}
+    <div class="mt-auto pt-2">
       {% if product|sold_by:user %}
-        <a class="btn btn-sm btn-outline-secondary" href="{% url 'seller:product_edit' product.pk %}">Your listing</a>
+        <a class="btn btn-sm btn-outline-secondary w-100" href="{% url 'seller:product_edit' product.pk %}">Your listing</a>
       {% elif product.in_stock %}
         <form method="post" action="{% url 'cart:add' product.pk %}" class="js-add-to-cart">{% csrf_token %}
           <input type="hidden" name="quantity" value="1">
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <button class="btn btn-sm btn-primary" type="submit" aria-label="Add {{ product.name }} to cart"><i class="bi bi-cart-plus"></i> Add</button>
+          <button class="btn btn-sm btn-primary w-100" type="submit" aria-label="Add {{ product.name }} to cart"><i class="bi bi-cart-plus" aria-hidden="true"></i> Add</button>
         </form>
       {% else %}
         <span class="badge text-bg-secondary">Out of stock</span>

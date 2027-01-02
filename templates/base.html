@@ -5,30 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="CampusMart: the marketplace for verified college students to buy and sell new and second-hand items.">
   <title>{% block title %}{{ SITE_NAME }}{% endblock %} · {{ SITE_NAME }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap/bootstrap.min.css' %}" rel="stylesheet">
   <link href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}" rel="stylesheet">
   <link href="{% static 'css/campusmart.css' %}" rel="stylesheet">
   <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="d-flex flex-column min-vh-100"{% if user.is_authenticated %} data-chat-unread-url="{% url 'chat:unread' %}"{% endif %}>
 {% include "includes/navbar.html" %}
 
 <main class="flex-grow-1">
-  <div class="cm-popups" id="messages" aria-live="polite">
-    {% for message in messages %}
-      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
-        {{ message }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-      </div>
-    {% endfor %}
+  <div class="cm-toasts" id="messages" aria-live="polite">
+    {% for message in messages %}{% if message.level_tag == "error" %}{% include "includes/toast.html" with text=message level="danger" %}{% else %}{% include "includes/toast.html" with text=message level=message.level_tag|default:"info" %}{% endif %}{% endfor %}
   </div>
+  <template id="toast-template">{% include "includes/toast.html" with text="" level="" %}</template>
+  {% if needs_verification and "accounts:verify" not in request.resolver_match.view_name %}
+  <div class="cm-verify-banner" data-testid="verify-banner">
+    <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+      <span><i class="bi bi-patch-exclamation" aria-hidden="true"></i> Only verified students can sell, chat or check out. You can still browse and fill your cart.</span>
+      <a class="btn btn-sm btn-primary" href="{% url 'accounts:verify' %}">Verify your college email</a>
+    </div>
+  </div>
+  {% endif %}
   {% block content %}{% endblock %}
 </main>
 
 {% include "includes/footer.html" %}
+{# The messages pages are the chat themselves. #}
+{% if request.resolver_match.namespace != "chat" %}{% include "includes/chat_widget.html" %}{% endif %}
 
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/campusmart.js' %}"></script>
+<script src="{% static 'js/chat-thread.js' %}"></script>
+<script src="{% static 'js/chat-panel.js' %}"></script>
 {% if user.is_authenticated %}<script src="{% static 'js/chat-notify.js' %}"></script>{% endif %}
 {% block scripts %}{% endblock %}
 </body>

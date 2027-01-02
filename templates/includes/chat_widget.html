@@ -1,0 +1,26 @@
+{# Floating chat button and its panel. Without JavaScript the button is a link. #}
+<a id="chat-fab" class="cm-fab" href="{% url 'chat:inbox' %}" role="button" aria-haspopup="dialog" aria-controls="chat-panel" aria-expanded="false" aria-label="Messages">
+  <i class="bi bi-chat-dots-fill" aria-hidden="true"></i>
+  {% if user.is_authenticated %}<span class="badge rounded-pill bg-danger chat-badge{% if not chat_unread %} d-none{% endif %}">{{ chat_unread }}</span>{% endif %}
+</a>
+<div id="chat-panel" class="cm-chat-panel" role="dialog" aria-modal="true" aria-labelledby="chat-panel-title" hidden
+     {% if user.is_authenticated %}data-user="{{ user.pk }}" data-conversations-url="{% url 'chat:conversations' %}" data-thread-url="{% url 'chat:thread' 0 %}"{% endif %}>
+  <div class="cm-chat-head">
+    <button type="button" class="btn cm-icon-btn" data-chat-back aria-label="Back to all messages" hidden><i class="bi bi-arrow-left"></i></button>
+    <h2 id="chat-panel-title" tabindex="-1">Messages</h2>
+    <button type="button" class="btn cm-icon-btn ms-auto" data-chat-close aria-label="Close messages"><i class="bi bi-x-lg"></i></button>
+  </div>
+  <div class="cm-chat-view" data-chat-view>
+    {% if not user.is_authenticated %}
+    <div class="cm-chat-guest">
+      <i class="bi bi-chat-heart" aria-hidden="true"></i>
+      <p>Log in or sign up to message buyers and sellers.</p>
+      <a class="btn btn-primary w-100" href="{% url 'accounts:login' %}{% if request.resolver_match.namespace != 'accounts' %}?next={{ request.get_full_path|urlencode }}{% endif %}">Log in</a>
+      <a class="btn btn-outline-primary w-100" href="{% url 'accounts:register' %}">Sign up</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% if user.is_authenticated %}
+<template id="chat-thread-template">{% include "chat/_thread_body.html" with history=None last_id=0 product=None %}</template>
+{% endif %}

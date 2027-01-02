@@ -1,0 +1,17 @@
+{# photos: items with an .image. Scrolls and links work without JavaScript. #}
+{% if photos %}
+<div class="cm-gallery rounded border"{% if photos|length > 1 %} tabindex="0" role="group" aria-label="Photos of {{ product.name }}"{% endif %} data-gallery>
+  {% for photo in photos %}
+  <div class="ratio ratio-1x1 cm-photo" id="photo-{{ forloop.counter }}"><img src="{{ photo.image.url }}" alt="{{ product.name }}{% if photos|length > 1 %}, photo {{ forloop.counter }} of {{ photos|length }}{% endif %}" class="object-fit-cover"{% if not forloop.first %} loading="lazy"{% endif %}></div>
+  {% endfor %}
+</div>
+{% if photos|length > 1 %}
+<div class="cm-thumbs" data-thumbs>
+  {% for photo in photos %}
+  <a href="#photo-{{ forloop.counter }}" class="ratio ratio-1x1 cm-photo" aria-label="Show photo {{ forloop.counter }}"><img src="{{ photo.image.url }}" alt="" class="object-fit-cover"></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% else %}
+<div class="ratio ratio-1x1 cm-photo rounded overflow-hidden border"><span class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image display-1"></i></span></div>
+{% endif %}

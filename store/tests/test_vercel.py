@@ -114,12 +114,13 @@ class BlobStorageTests(TestCase):
 
     def test_copy_media_keeps_names_and_can_be_repeated(self):
         product = make_product(image=image_file())
+        second = product.photos.create(image=image_file(), order=1)
         out = StringIO()
         call_command("copy_media_to_blob", stdout=out)
         call_command("copy_media_to_blob", stdout=out)
         self.assertEqual(out.getvalue().splitlines(),
-                         ["1 copied, 0 already there.", "0 copied, 1 already there."])
-        self.assertEqual(list(self.blob.files), [product.image.name])
+                         ["2 copied, 0 already there.", "0 copied, 2 already there."])
+        self.assertEqual(set(self.blob.files), {product.image.name, second.image.name})
 
     def test_copy_media_reports_missing_photos(self):
         product = make_product(image=image_file())
@@ -138,10 +139,10 @@ class PhotoSizeTests(TestCase):
         url = reverse("seller:product_create")
         # The review message belongs after submitting, not on the empty form.
         self.assertNotContains(self.client.get(url), "review")
-        with mock.patch("store.forms.MAX_PHOTO_BYTES", 100):
-            response = self.client.post(url, {**data, "image": image_file()})
+        with mock.patch("store.photos.MAX_PHOTO_BYTES", 100):
+            response = self.client.post(url, {**data, "photos": image_file()})
         self.assertContains(response, "Choose a photo smaller than 4 MB.")
         self.assertFalse(Product.objects.exists())
-        response = self.client.post(url, {**data, "image": image_file()}, follow=True)
+        response = self.client.post(url, {**data, "photos": image_file()}, follow=True)
         self.assertContains(response, "An admin will review it")
         self.assertTrue(Product.objects.get().image)

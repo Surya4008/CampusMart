@@ -6,7 +6,7 @@ textbooks, gadgets and dorm essentials. Official items come from the
 they appear.
 
 Built with Python 3.13, Django 6, django-allauth 65 (Google OAuth), Bootstrap
-5.3 (vendored, no CDN), Pillow, Gunicorn and WhiteNoise.
+5.3 (vendored), the Inter font (Google Fonts), Pillow, Gunicorn and WhiteNoise.
 
 ## Quick start (development)
 
@@ -24,7 +24,7 @@ Open http://127.0.0.1:8000/ and the admin at http://127.0.0.1:8000/admin/.
 ## Run the tests
 
 ```bash
-python manage.py test            # 244 tests
+python manage.py test            # 342 tests
 ```
 
 ## Project layout
@@ -35,9 +35,9 @@ python manage.py test            # 244 tests
 | `store/`   | Categories, products, storefront pages, search, seller dashboard, public seller pages, seed command |
 | `cart/`    | Session-backed cart (no DB tables) and the navbar badge |
 | `orders/`  | Checkout (one DB transaction), order history, order admin |
-| `chat/`    | Buyer–seller messages, encrypted at rest (`CHAT_ENCRYPTION_KEY`), polled for live updates |
-| `accounts/`| Username/password auth, Google domain gate, roster command |
-| `templates/`, `static/` | Bootstrap templates, CSS, JS, vendored Bootstrap + Icons |
+| `chat/`    | Buyer–seller messages, encrypted at rest (`CHAT_ENCRYPTION_KEY`), in a floating panel or at `/messages/`, polled for live updates |
+| `accounts/`| Email login, Google sign-in, college verification, login limits, roster command |
+| `templates/`, `static/` | Bootstrap templates, CSS, JS, vendored Bootstrap + Icons. Fonts, sizes, shadows and spacing are variables at the top of `static/css/campusmart.css` |
 | `deploy/`  | Caddyfile and systemd unit examples |
 
 ## Key URLs
@@ -48,11 +48,12 @@ python manage.py test            # 244 tests
 | `/category/<slug>/`, `/product/<slug>/`, `/search/?q=` | Catalog |
 | `/cart/`, `/orders/checkout/`, `/orders/`, `/orders/<order number>/` | Buying |
 | `/seller/`, `/seller/orders/`, `/seller/products/new/` | Seller dashboard |
-| `/seller/<username>/` | Public seller page (route is last, after the fixed `/seller/...` routes) |
-| `/auth/login/`, `/auth/register/`, `/auth/logout/` (POST) | Classic auth |
+| `/seller/u/<id>/` | Public seller page |
+| `/auth/login/`, `/auth/register/`, `/auth/logout/` (POST) | Email and password accounts |
+| `/auth/verify/` | Verify a college email |
 | `/auth/password-reset/` | Forgot password (set `EMAIL_*` in `.env` to send real e-mail) |
 | `/accounts/google/login/` | Google sign-in (allauth) |
-| `/messages/`, `/messages/with/<username>/` | Inbox and chat |
+| `/messages/`, `/messages/u/<id>/` | Inbox and chat |
 | `/shop/`, `/about/`, `/services/`, `/contact/`, `/faq/`, `/terms/` | All products and information pages |
 | `/privacy/` | Privacy policy (needed for the Google consent screen) |
 | `/admin/` | Django Admin control centre |
@@ -67,6 +68,9 @@ python manage.py test            # 244 tests
   available** products. Owners (and staff) can preview pending/rejected
   listings with a banner; everyone else gets 404.
 * Editing a listing sends it back to Pending.
+* A listing has 1 to 5 photos (`ProductImage`); the first is the cover, and
+  `Product.image` is a copy of it. Every upload becomes a 1000×1000 JPEG without
+  EXIF or GPS data (`store/photos.py`).
 * Sellers can only edit/delete their own listings (404 otherwise) and cannot
   buy their own items.
 
@@ -79,8 +83,8 @@ python manage.py create_student_accounts roster.csv --domain klu.ac.in \
 ```
 
 The roster is one roll number per line (or the first CSV column; a `roll`
-header is skipped). Each student gets `username=<roll>`,
-`email=<roll>@<domain>` and a random 14-character password. Re-running skips
+header is skipped). Each student gets
+`email=<roll>@<domain>`, which is also their login, and a random 14-character password. Re-running skips
 existing accounts. The credentials CSV is created with `600` permissions:
 hand it out securely and delete it afterwards.
 
@@ -102,6 +106,8 @@ See `.env.example`. Important values:
   `GOOGLE_ALLOWED_DOMAINS` (`klu.ac.in`, or `*.ac.in` for any subdomain).
   **Empty means nobody can sign in with Google** (fails closed). The Google
   button only appears once the client ID and secret are set.
+* `ALLOWED_COLLEGE_DOMAINS`: college addresses accepted for sign-up and
+  verification (default `klu.ac.in`).
 
 ## Google OAuth setup (Google Cloud Console)
 
@@ -111,11 +117,23 @@ See `.env.example`. Important values:
    `https://<your-domain>/privacy/`, then **publish** the app or add test users.
 4. Put the client ID/secret and allowed domains in `.env`, restart Gunicorn.
 
-Usernames for Google users come from the e-mail local part
-(`21cs042@klu.ac.in` → `21cs042`, with a number added on clashes). If the e-mail
-already belongs to an account, Google is linked to it and any password set before
-the e-mail was verified is removed. Unverified Google e-mails are refused, and the domain check runs on every login, so
-removing a domain locks out its returning users too.
+If a Google e-mail belongs to an existing account, Google is linked to it.
+Passwords are kept, except on an account that signed up with a password and never
+confirmed the address: someone else may have made it. Unverified Google e-mails
+are refused, and the domain check runs on every login, so removing a domain
+locks out its returning users too.
+
+## Accounts
+
+* People log in with their email. Usernames are random, internal and never
+  shown; others see "Priya S.". Staff can still use their username at `/admin/`.
+* Sign-up needs an address in `ALLOWED_COLLEGE_DOMAINS` (default `klu.ac.in`).
+* Until a college email is verified, by link or Google, an account can't sell,
+  chat or check out. Staff are exempt. An admin can verify someone by filling in
+  the student profile on the user's admin page.
+* Logins stop for 10 minutes after 5 failures for an email, or 50 from one IP
+  address (a campus network may share one). Limits are in `accounts/throttle.py`.
+  The `/admin/` login page has no such limit.
 
 ## Deploying on Vercel
 
@@ -139,7 +157,7 @@ message naming the missing variable.
    | `ALLOWED_HOSTS` | the site's domain, without `https://` |
    | `CSRF_TRUSTED_ORIGINS` | the same domain with `https://` |
    | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_ALLOWED_DOMAINS`, `STUDENT_EMAIL_DOMAIN` | as in `.env` |
-   | `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | needed for password-reset e-mail; without them reset links only appear in Vercel's logs |
+   | `EMAIL_HOST`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | needed for verification links, password resets and chat alerts; without them students can only verify with Google |
 
 3. Push to `main`. Production builds run the migrations
    (`deploy/vercel_build.sh`); Vercel runs `collectstatic`.
@@ -153,8 +171,8 @@ bash deploy/copy_data_to_live.sh   # asks for DATABASE_URL_UNPOOLED and BLOB_REA
 ```
 
 Don't put the live `DATABASE_URL` in `.env`: local work would then change the
-live site. Uploads are limited to 4 MB; the sell form shrinks larger photos in
-the browser, the admin does not.
+live site. An upload is limited to 4 MB in total; the sell form shrinks photos in
+the browser first, the admin does not, so add large photos there one at a time.
 
 ## Production on your own server
 

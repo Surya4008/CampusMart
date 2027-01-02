@@ -13,7 +13,7 @@ from store.tests.factories import make_product, make_user
 
 
 def thread(user):
-    return reverse("chat:thread", args=[user.username])
+    return reverse("chat:thread", args=[user.pk])
 
 
 class ChatTestCase(TestCase):
@@ -78,8 +78,8 @@ class PermissionTests(ChatTestCase):
         self.client.force_login(self.stranger)
         self.assertNotContains(self.client.get(reverse("chat:inbox")), "private words")
         self.assertNotContains(self.client.get(thread(self.seller)), "private words")
-        r = self.client.get(reverse("chat:updates", args=["seller"]))
-        self.assertEqual(r.json(), {"messages": []})
+        r = self.client.get(reverse("chat:updates", args=[self.seller.pk]))
+        self.assertEqual(r.json()["messages"], [])
         self.assertEqual(self.client.get(thread(self.buyer)).status_code, 404)
 
 
@@ -137,16 +137,18 @@ class NotificationTests(ChatTestCase):
         r = self.client.get(reverse("chat:inbox"))
         self.assertEqual(r.context["rows"][0]["unread"], 2)
 
-    def test_updates_returns_new_messages_and_marks_them_read(self):
+    def test_updates_returns_new_messages_and_only_shown_ones_become_read(self):
         self.send(self.buyer, self.seller, "one")
         first = Message.objects.get().pk
         self.send(self.buyer, self.seller, "two")
         self.client.force_login(self.seller)
-        url = reverse("chat:updates", args=["buyer"])
+        url = reverse("chat:updates", args=[self.buyer.pk])
         data = self.client.get(url, {"after": first}).json()
         self.assertEqual([m["text"] for m in data["messages"]], ["two"])
         self.assertFalse(data["messages"][0]["mine"])
-        self.assertEqual(self.unread(self.seller)["count"], 1)  # "one" wasn't shown
+        self.assertEqual(self.unread(self.seller)["count"], 2)  # fetching isn't reading
+        self.client.post(reverse("chat:read", args=[self.buyer.pk]), {"up_to": first})
+        self.assertEqual(self.unread(self.seller)["count"], 1)  # "two" wasn't shown
 
     def test_one_email_per_unread_batch_without_the_text(self):
         self.send(self.buyer, self.seller, "secret words")

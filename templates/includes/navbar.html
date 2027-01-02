@@ -1,17 +1,13 @@
 {% load static %}
 {% with here=request.resolver_match.view_name %}
-<nav class="navbar navbar-expand-xl sticky-top shadow-sm cm-navbar">
+<nav class="navbar navbar-expand-xl sticky-top cm-navbar">
   <div class="container">
     <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{% url 'store:home' %}">
       <img src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">
       <span>CampusMart</span>
     </a>
 
-    <a href="{% url 'chat:inbox' %}" class="btn btn-outline-dark position-relative d-xl-none ms-auto me-3" aria-label="Messages"{% if user.is_authenticated %} data-chat-unread-url="{% url 'chat:unread' %}"{% endif %}>
-      <i class="bi bi-chat-dots"></i>
-      <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger chat-badge{% if not chat_unread %} d-none{% endif %}">{{ chat_unread }}</span>
-    </a>
-    <a href="{% url 'cart:detail' %}" class="btn btn-outline-dark position-relative d-xl-none me-2" aria-label="Cart">
+    <a href="{% url 'cart:detail' %}" class="btn btn-outline-dark position-relative d-xl-none ms-auto me-2" aria-label="Cart">
       <i class="bi bi-cart3"></i>
       <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger cart-badge{% if not cart_count %} d-none{% endif %}">{{ cart_count }}</span>
     </a>
@@ -39,13 +35,7 @@
       </ul>
 
       <ul class="navbar-nav ms-xl-3 align-items-xl-center gap-xl-1">
-        <li class="nav-item d-none d-xl-block">
-          <a href="{% url 'chat:inbox' %}" class="nav-link position-relative px-3">
-            <i class="bi bi-chat-dots"></i> Messages
-            <span class="position-absolute cm-nav-badge start-100 translate-middle badge rounded-pill bg-danger chat-badge{% if not chat_unread %} d-none{% endif %}">{{ chat_unread }}</span>
-          </a>
-        </li>
-        <li class="nav-item d-none d-xl-block">
+        <li class="nav-item d-none d-xl-block me-xl-2">
           <a href="{% url 'cart:detail' %}" class="nav-link position-relative px-3">
             <i class="bi bi-cart3"></i> Cart
             <span class="position-absolute cm-nav-badge start-100 translate-middle badge rounded-pill bg-danger cart-badge{% if not cart_count %} d-none{% endif %}" data-testid="cart-count">{{ cart_count }}</span>
@@ -54,7 +44,7 @@
         {% if user.is_authenticated %}
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <i class="bi bi-person-circle"></i> {{ user.username }}
+              <i class="bi bi-person-circle"></i> {{ user.first_name|default:'My account' }}
             </a>
             <ul class="dropdown-menu dropdown-menu-end">
               <li><a class="dropdown-item" href="{% url 'orders:list' %}"><i class="bi bi-bag"></i> My orders</a></li>

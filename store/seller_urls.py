@@ -1,6 +1,5 @@
-"""Seller routes. ORDER MATTERS: the fixed routes ("", "orders/", "products/…")
-must come before the catch-all "<username>/" public profile route, otherwise
-"/seller/orders/" would be treated as the profile of a user named "orders"."""
+"""Seller routes. ORDER MATTERS: the old "<username>/" route must stay last,
+otherwise "/seller/orders/" would be treated as a user named "orders"."""
 
 from django.urls import path
 
@@ -17,6 +16,7 @@ urlpatterns = [
         "products/<int:pk>/delete/", seller_views.product_delete,
         name="product_delete",
     ),
-    # Catch-all last.
-    path("<str:username>/", views.seller_profile, name="profile"),
+    path("u/<int:user_id>/", views.seller_profile, name="profile"),
+    # Links shared before addresses stopped containing usernames. Keep last.
+    path("<str:username>/", views.old_seller_profile, name="old_profile"),
 ]

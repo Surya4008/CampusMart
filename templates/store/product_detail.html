@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ product.name }}{% endblock %}
 {% block content %}
 <div class="container mt-4">
@@ -17,17 +18,15 @@
   </ol></nav>
   <div class="row g-4">
     <div class="col-md-6">
-      <div class="ratio ratio-1x1 bg-light rounded overflow-hidden border">
-        {% if product.image %}<img src="{{ product.image.url }}" alt="{{ product.name }}" class="object-fit-cover">{% else %}<span class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image display-1"></i></span>{% endif %}
-      </div>
+      {% include "store/_gallery.html" with photos=product.gallery %}
     </div>
     <div class="col-md-6">
       <div class="mb-2">
         {% if product.is_official %}<span class="badge text-bg-primary"><i class="bi bi-patch-check-fill"></i> CampusMart Store</span>
-        {% else %}<span class="text-muted">Sold by <a href="{% url 'seller:profile' product.seller.username %}">{{ product.seller.username }}</a> (student)</span>{% endif %}
+        {% else %}<span class="text-muted">Sold by {% include "includes/seller_link.html" with seller=product.seller %}</span>{% endif %}
       </div>
       <h1 class="h2 fw-bold">{{ product.name }}</h1>
-      <p class="display-6 fw-bold my-3">₹{{ product.price|floatformat:"2g" }}</p>
+      <p class="cm-price cm-price-lg my-3">₹{{ product.price|floatformat:"2g" }}</p>
       <p class="mb-2">
         <span class="badge cm-condition">{{ product.get_condition_display }}</span>
         {% if product.stock_status == "out" %}<span class="badge text-bg-secondary">Out of stock</span>
@@ -39,19 +38,27 @@
         <span><i class="bi bi-calendar3"></i> Posted {{ product.created|date:"j M Y" }}</span>
       </p>
       <div class="mb-4" style="white-space: pre-line">{{ product.description }}</div>
-      {% if is_owner %}
-        <a class="btn btn-outline-primary" href="{% url 'seller:product_edit' product.pk %}"><i class="bi bi-pencil"></i> Edit listing</a>
-      {% elif product.is_public and product.in_stock %}
-        <form method="post" action="{% url 'cart:add' product.pk %}" class="row g-2 align-items-center js-add-to-cart">{% csrf_token %}
+      {# On phones this bar stays at the bottom of the screen. #}
+      {% if is_owner or product.seller or product.is_public and product.in_stock %}
+      <div class="cm-action-bar">
+        {% if is_owner %}
+        <a class="btn btn-lg btn-outline-primary" href="{% url 'seller:product_edit' product.pk %}"><i class="bi bi-pencil"></i> Edit listing</a>
+        {% else %}
+        {% if product.is_public and product.in_stock %}
+        <form method="post" action="{% url 'cart:add' product.pk %}" class="d-flex gap-2 js-add-to-cart">{% csrf_token %}
           <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <div class="col-auto"><label for="qty" class="visually-hidden">Quantity</label>
-            <input id="qty" type="number" name="quantity" value="1" min="1" max="{{ product.stock }}" class="form-control" style="width:6rem"></div>
-          <div class="col-auto"><button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-cart-plus"></i> Add to cart</button></div>
+          <label for="qty" class="visually-hidden">Quantity</label>
+          <input id="qty" type="number" name="quantity" value="1" min="1" max="{{ product.stock }}" class="form-control cm-qty">
+          <button class="btn btn-primary btn-lg flex-grow-1" type="submit"><i class="bi bi-cart-plus"></i> Add to cart</button>
         </form>
+        {% endif %}
+        {% if product.seller %}
+        <a class="btn btn-lg btn-outline-primary" data-chat-user="{{ product.seller_id }}" data-chat-product="{{ product.pk }}" href="{% url 'chat:thread' product.seller_id %}?product={{ product.pk }}"><i class="bi bi-chat-dots"></i> Chat with seller</a>
+        {% endif %}
+        {% endif %}
+      </div>
       {% endif %}
-      {% if product.seller and not is_owner %}
-        <a class="btn btn-outline-primary mt-3" href="{% url 'chat:thread' product.seller.username %}?product={{ product.pk }}"><i class="bi bi-chat-dots"></i> Chat with seller</a>
-      {% elif product.is_official %}
+      {% if product.is_official %}
         <p class="small mt-3 mb-0">Questions? <a href="{% url 'store:contact' %}">Contact the CampusMart Store</a></p>
       {% endif %}
       <p class="small text-muted mt-3">Category: <a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></p>
@@ -63,3 +70,4 @@
   {% endif %}
 </div>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/product-gallery.js' %}"></script>{% endblock %}

@@ -1,0 +1,29 @@
+{# Plain inputs that work on their own; photo-picker.js turns them into buttons. #}
+<fieldset class="mb-4" data-photos data-max-photos="{{ form.max_photos }}" data-max-bytes="{{ form.max_photo_bytes }}">
+  <legend class="form-label fs-6">Photos</legend>
+  <p class="form-text mt-0" id="photos-help">Add 1 to {{ form.max_photos }} photos, up to 4 MB in total. The first one is the cover. Photos are cropped to a square from the centre.</p>
+  <ul class="cm-photo-tiles list-unstyled" data-tiles>
+    {% for tile in form.photo_tiles %}
+    <li>
+      <div class="ratio ratio-1x1 cm-photo"><img src="{{ tile.photo.image.url }}" alt="Photo {{ tile.number }}" class="object-fit-cover"></div>
+      <div data-plain>
+        <label class="d-flex align-items-center gap-2 mt-1 small">Position <input class="form-control form-control-sm" type="number" min="1" max="{{ form.max_photos }}" name="position-{{ tile.photo.pk }}" value="{{ tile.position }}"></label>
+        <label class="d-flex align-items-center gap-2 mt-1 small"><input class="form-check-input mt-0" type="checkbox" name="remove" value="{{ tile.photo.pk }}"{% if tile.removed %} checked{% endif %}> Remove</label>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <label class="form-label" for="{{ form.photos.id_for_label }}">{{ form.photos.label }}</label>
+  {{ form.photos }}
+  {% for e in form.photos.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+  {% if form.files %}<div class="text-danger small mt-1">Your new photos weren't saved. Please choose them again.</div>{% endif %}
+  <div class="text-danger small mt-1" role="alert" data-note></div>
+  <template>
+    <span class="badge text-bg-primary cm-tile-cover" data-cover>Cover</span>
+    <div class="cm-tile-buttons">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-move="-1"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-move="1"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-remove><i class="bi bi-trash" aria-hidden="true"></i></button>
+    </div>
+  </template>
+</fieldset>

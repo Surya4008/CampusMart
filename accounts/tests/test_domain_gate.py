@@ -9,10 +9,7 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory, TestCase, override_settings
 
 from accounts.adapters import CollegeSocialAccountAdapter
-from accounts.domain_gate import (domain_matches, email_domain, is_allowed_email,
-                                  username_from_email)
-from store.tests.factories import make_user
-
+from accounts.domain_gate import (domain_matches, email_domain, is_allowed_email)
 from .test_auth import GOOGLE_PROVIDERS
 
 User = get_user_model()
@@ -60,13 +57,6 @@ class DomainMatchingTests(TestCase):
         self.assertFalse(is_allowed_email("not-an-email", ["klu.ac.in"]))
         self.assertEqual(email_domain(""), "")
         self.assertFalse(domain_matches("", "klu.ac.in"))
-
-    def test_username_from_email(self):
-        self.assertEqual(username_from_email("21CS042@klu.ac.in"), "21cs042")
-
-    def test_username_from_email_is_unique(self):
-        make_user("21cs042")
-        self.assertEqual(username_from_email("21cs042@klu.ac.in"), "21cs0422")
 
 
 def build_sociallogin(email, verified=True, uid="1234567890"):
@@ -131,11 +121,11 @@ class AdapterTests(TestCase):
             self.adapter.pre_social_login(self.request,
                                           build_sociallogin("kavya@klu.ac.in"))
 
-    def test_populate_user_derives_username(self):
+    def test_populate_user_gives_a_random_username(self):
         sl = build_sociallogin("21CS099@klu.ac.in")
         user = self.adapter.populate_user(self.request, sl,
                                           {"email": "21CS099@klu.ac.in"})
-        self.assertEqual(user.username, "21cs099")
+        self.assertRegex(user.username, r"^u[a-z0-9]{15}$")
 
 
 @override_settings(GOOGLE_ALLOWED_DOMAINS=["*.ac.in"],
@@ -156,11 +146,11 @@ class GoogleLoginFlowTests(TestCase):
             except ImmediateHttpResponse as exc:
                 return exc.response
 
-    def test_college_account_signs_up_with_derived_username(self):
+    def test_college_account_signs_up_with_random_username(self):
         response = self.complete("21it007@klu.ac.in")
         self.assertEqual(response.status_code, 302)
         user = User.objects.get(email="21it007@klu.ac.in")
-        self.assertEqual(user.username, "21it007")
+        self.assertNotIn("21it007", user.username)
         self.assertFalse(user.has_usable_password())
         self.assertTrue(SocialAccount.objects.filter(user=user).exists())
 

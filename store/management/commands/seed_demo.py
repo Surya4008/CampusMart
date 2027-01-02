@@ -54,8 +54,10 @@ CATALOG = {
     ],
 }
 
+SELLER_NAMES = {"demo_seller": ("Asha", "Rao"), "demo_seller2": ("Kiran", "Patel")}
+
 STUDENT_LISTINGS = [
-    # (username, product, category, price, status, description)
+    # (username: internal, buyers see the name from SELLER_NAMES; product, category, price, status, description)
     ("demo_seller", "Used Physics Textbook (HC Verma)", "Textbooks", 300, "approved",
      "Both volumes, light pencil marks."),
     ("demo_seller", "Second-hand Study Table", "Dorm Essentials", 1200, "approved",
@@ -86,44 +88,44 @@ def _font(size):
 
 
 def draw_product_image(name, category, index=0):
-    """Draw a simple 600x600 product placeholder: gradient, shape, label."""
+    """Draw a simple 1000x1000 product placeholder: gradient, shape, label."""
     top, bottom = PALETTE[index % len(PALETTE)]
-    img = Image.new("RGB", (600, 600), top)
+    img = Image.new("RGB", (1000, 1000), top)
     draw = ImageDraw.Draw(img)
-    for y in range(600):
-        t = y / 599
+    for y in range(1000):
+        t = y / 999
         colour = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
-        draw.line([(0, y), (600, y)], fill=colour)
+        draw.line([(0, y), (1000, y)], fill=colour)
     # Decorative shape per category.
     shape = sum(map(ord, category)) % 3
-    box = (200, 130, 400, 330)
+    box = (333, 217, 667, 550)
     if shape == 0:
-        draw.rounded_rectangle(box, radius=24, fill=(255, 255, 255))
+        draw.rounded_rectangle(box, radius=40, fill=(255, 255, 255))
     elif shape == 1:
         draw.ellipse(box, fill=(255, 255, 255))
     else:
-        draw.polygon([(300, 130), (400, 330), (200, 330)], fill=(255, 255, 255))
+        draw.polygon([(500, 217), (667, 550), (333, 550)], fill=(255, 255, 255))
     words_alnum = [w for w in (
         "".join(ch for ch in w if ch.isalnum()) for w in name.split()) if w]
     initials = "".join(w[0] for w in words_alnum[:2]).upper() or "CM"
-    font_big = _font(72)
-    draw.text((300, 230), initials, font=font_big, fill=top, anchor="mm")
+    font_big = _font(120)
+    draw.text((500, 383), initials, font=font_big, fill=top, anchor="mm")
     # Wrapped product name.
-    font = _font(34)
+    font = _font(56)
     words, lines, line = name.split(), [], ""
     for word in words:
         trial = f"{line} {word}".strip()
-        if draw.textlength(trial, font=font) > 520 and line:
+        if draw.textlength(trial, font=font) > 866 and line:
             lines.append(line)
             line = word
         else:
             line = trial
     lines.append(line)
-    y = 400
+    y = 667
     for text in lines[:3]:
-        draw.text((300, y), text, font=font, fill=(255, 255, 255), anchor="mm")
-        y += 44
-    draw.text((300, 560), category.upper(), font=_font(22),
+        draw.text((500, y), text, font=font, fill=(255, 255, 255), anchor="mm")
+        y += 73
+    draw.text((500, 933), category.upper(), font=_font(36),
               fill=(255, 255, 255), anchor="mm")
     buf = BytesIO()
     img.save(buf, format="JPEG", quality=85)
@@ -177,6 +179,9 @@ class Command(BaseCommand):
                     username=username,
                     defaults={"email": f"{username}@college.edu"},
                 )
+                if not seller.first_name:
+                    seller.first_name, seller.last_name = SELLER_NAMES[username]
+                    seller.save(update_fields=["first_name", "last_name"])
                 if made:
                     seller.set_unusable_password()
                     seller.save()

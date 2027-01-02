@@ -15,6 +15,7 @@ from store.tests.factories import make_user
 User = get_user_model()
 
 
+@override_settings(STUDENT_EMAIL_DOMAIN="klu.ac.in")
 class RosterCommandTests(TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -41,10 +42,11 @@ class RosterCommandTests(TestCase):
 
     def test_creates_accounts_and_exports_csv(self):
         self.run_cmd(self.roster("roll", "21CS001", "21CS002"), "--domain", "klu.ac.in")
-        user = User.objects.get(username="21cs001")
+        user = User.objects.get(email="21cs001@klu.ac.in")
         self.assertEqual(user.email, "21cs001@klu.ac.in")
         rows = self.read_creds()
-        self.assertEqual([r["username"] for r in rows], ["21cs001", "21cs002"])
+        self.assertEqual([r["email"] for r in rows],
+                         ["21cs001@klu.ac.in", "21cs002@klu.ac.in"])
         self.assertTrue(user.check_password(rows[0]["password"]))
 
     def test_credentials_file_is_private(self):
@@ -59,19 +61,20 @@ class RosterCommandTests(TestCase):
     def test_idempotent_rerun(self):
         roster = self.roster("21CS001", "21CS002")
         self.run_cmd(roster)
-        first_hash = User.objects.get(username="21cs001").password
+        first_hash = User.objects.get(email="21cs001@klu.ac.in").password
         self.out.unlink()
         out, _ = self.run_cmd(roster)
         self.assertIn("Created 0", out)
         self.assertIn("skipped 2", out)
         self.assertEqual(User.objects.count(), 2)
-        self.assertEqual(User.objects.get(username="21cs001").password, first_hash)
+        self.assertEqual(User.objects.get(email="21cs001@klu.ac.in").password, first_hash)
         self.assertFalse(self.out.exists())
 
     def test_rerun_with_new_rolls_only_exports_new(self):
         self.run_cmd(self.roster("21CS001"))
         self.run_cmd(self.roster("21CS001", "21CS003"))
-        self.assertEqual([r["username"] for r in self.read_creds()], ["21cs003"])
+        self.assertEqual([r["email"] for r in self.read_creds()],
+                         ["21cs003@klu.ac.in"])
 
     def test_duplicates_blank_and_comments_skipped(self):
         self.run_cmd(self.roster("21CS001", "", "# comment", "21cs001", "21CS001"))
@@ -83,11 +86,11 @@ class RosterCommandTests(TestCase):
         self.assertEqual(User.objects.count(), 1)
 
     def test_reset_existing(self):
-        make_user("21cs001")
-        old = User.objects.get(username="21cs001").password
+        make_user("21cs001", email="21cs001@klu.ac.in")  # from an older roster
+        old = User.objects.get(email="21cs001@klu.ac.in").password
         self.run_cmd(self.roster("21CS001"), "--reset-existing")
         rows = self.read_creds()
-        user = User.objects.get(username="21cs001")
+        user = User.objects.get(email="21cs001@klu.ac.in")
         self.assertNotEqual(user.password, old)
         self.assertTrue(user.check_password(rows[0]["password"]))
 
@@ -108,5 +111,5 @@ class RosterCommandTests(TestCase):
     def test_student_can_log_in_with_exported_password(self):
         self.run_cmd(self.roster("21CS001"))
         row = self.read_creds()[0]
-        self.assertTrue(self.client.login(username=row["username"],
+        self.assertTrue(self.client.login(username=row["email"],
                                           password=row["password"]))

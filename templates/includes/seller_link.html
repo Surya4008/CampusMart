@@ -1,0 +1,1 @@
+{% load account_tags %}<a href="{% url 'seller:profile' seller.pk %}">{{ seller|display_name }}</a>{% include "includes/verified_badge.html" with student=seller %}

@@ -1,18 +1,15 @@
 """Catalog models: categories and products (official + student listings)."""
 
 from decimal import Decimal
-from io import BytesIO
 
 from django.conf import settings
-from django.core.files.base import ContentFile
 from django.core.validators import MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Case, Q, Value, When
 from django.urls import reverse
 from django.utils.text import slugify
-from PIL import Image, ImageOps
 
-IMAGE_SIZE = (600, 600)
+from .photos import MAX_PHOTOS, process_photo
 
 
 def unique_slug(model, value, instance_pk=None, max_length=50):
@@ -29,21 +26,13 @@ def unique_slug(model, value, instance_pk=None, max_length=50):
     return slug
 
 
-def resize_to_square(file_obj, size=IMAGE_SIZE):
-    """Resize any uploaded image to a 600x600 JPEG, padding with white."""
-    with Image.open(file_obj) as img:
-        img = ImageOps.exif_transpose(img)
-        if img.mode in ("RGBA", "LA", "P"):
-            img = img.convert("RGBA")
-            background = Image.new("RGB", img.size, (255, 255, 255))
-            background.paste(img, mask=img.split()[-1])
-            img = background
-        else:
-            img = img.convert("RGB")
-        img = ImageOps.pad(img, size, color=(255, 255, 255))
-        out = BytesIO()
-        img.save(out, format="JPEG", quality=85)
-    return ContentFile(out.getvalue())
+def store_new_photo(field_file, product_name):
+    """Process a newly assigned photo and write it to storage."""
+    if field_file and not field_file._committed:
+        stem = slugify(product_name)[:40] or "product"
+        field_file.save(f"{stem}.jpg", process_photo(field_file.file), save=False)
+        return True
+    return False
 
 
 class Category(models.Model):
@@ -162,7 +151,11 @@ class Product(models.Model):
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
     )
-    image = models.ImageField(upload_to="products/%Y/%m/", blank=True)
+    # The cover: a copy of the first ProductImage, so that lists, the cart and
+    # chat need no extra query. Change photos with set_photos().
+    image = models.ImageField(
+        upload_to="products/%Y/%m/", blank=True, editable=False
+    )
     stock = models.PositiveIntegerField(default=1)
     is_featured = models.BooleanField(default=False)
     available = models.BooleanField(default=True)
@@ -192,15 +185,47 @@ class Product(models.Model):
             self.status = self.Status.APPROVED
         if self.status == self.Status.APPROVED:
             self.rejected_reason = ""
-        # Resize newly uploaded images to 600x600.
-        if self.image and not getattr(self.image, "_committed", True):
-            resized = resize_to_square(self.image)
-            stem = slugify(self.name)[:40] or "product"
-            self.image.save(f"{stem}.jpg", resized, save=False)
+        new_cover = store_new_photo(self.image, self.name)
         super().save(*args, **kwargs)
+        if new_cover:
+            self.photos.update_or_create(order=0, defaults={"image": self.image.name})
+        else:
+            self.adopt_cover()
 
     def get_absolute_url(self):
         return reverse("store:product", args=[self.slug])
+
+    # Photos ---------------------------------------------------------------
+    def adopt_cover(self):
+        """Give a product that only has a cover its first ProductImage."""
+        if self.image and not self.photos.exists():
+            self.photos.create(order=0, image=self.image.name)
+
+    def sync_cover(self):
+        first = self.photos.first()
+        name = first.image.name if first else ""
+        if name != self.image.name:
+            self.image = name
+            Product.objects.filter(pk=self.pk).update(image=name)
+
+    @transaction.atomic
+    def set_photos(self, photos):
+        """Replace the photos: ProductImages to keep and new files, in order."""
+        if not 1 <= len(photos) <= MAX_PHOTOS:
+            raise ValueError(f"A product has 1 to {MAX_PHOTOS} photos.")
+        kept = [p.pk for p in photos if isinstance(p, ProductImage)]
+        self.photos.exclude(pk__in=kept).delete()
+        for order, photo in enumerate(photos):
+            if isinstance(photo, ProductImage):
+                self.photos.filter(pk=photo.pk).update(order=order)
+            else:
+                self.photos.create(order=order, image=photo)
+        self.sync_cover()
+
+    @property
+    def gallery(self):
+        """Everything to show on the product page; each item has an .image."""
+        return list(self.photos.all()) or ([self] if self.image else [])
 
     # Convenience flags used by templates and admin ------------------------
     @property
@@ -235,3 +260,26 @@ class Product(models.Model):
         return bool(
             user.is_authenticated and (user.is_staff or self.is_sold_by(user))
         )
+
+
+class ProductImage(models.Model):
+    """One photo of a product. The first one is the cover."""
+
+    product = models.ForeignKey(
+        Product, related_name="photos", on_delete=models.CASCADE
+    )
+    image = models.ImageField("photo", upload_to="products/%Y/%m/")
+    order = models.PositiveSmallIntegerField(
+        default=0, help_text="The lowest number is the cover."
+    )
+
+    class Meta:
+        ordering = ["order", "pk"]
+        verbose_name = "photo"
+
+    def __str__(self):
+        return f"{self.product}: photo {self.order + 1}"
+
+    def save(self, *args, **kwargs):
+        store_new_photo(self.image, self.product.name)
+        super().save(*args, **kwargs)

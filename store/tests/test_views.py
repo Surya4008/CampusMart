@@ -36,10 +36,11 @@ class HomePageTests(TestCase):
 
     def test_official_badge_and_seller_attribution(self):
         make_product("Store Pen")
-        make_product("Used Book", seller=make_user("ravi"), status="approved")
+        ravi = make_user("ravi", first_name="Ravi", last_name="Teja")
+        make_product("Used Book", seller=ravi, status="approved")
         r = self.client.get("/")
         self.assertContains(r, "CampusMart Store")
-        self.assertContains(r, 'href="/seller/ravi/"')
+        self.assertContains(r, f'href="/seller/u/{ravi.pk}/">Ravi T.</a>')
 
     def test_price_shown_in_rupees(self):
         make_product("Lamp", price="1499.00")
@@ -151,12 +152,13 @@ class SellerProfileTests(TestCase):
         seller = make_user("meera")
         make_product("Live Item", seller=seller, status="approved")
         make_product("Waiting Item", seller=seller)
-        r = self.client.get("/seller/meera/")
+        r = self.client.get(f"/seller/u/{seller.pk}/")
         self.assertContains(r, "Live Item")
         self.assertNotContains(r, "Waiting Item")
 
     def test_unknown_seller_404(self):
-        self.assertEqual(self.client.get("/seller/ghost/").status_code, 404)
+        for url in ("/seller/ghost/", "/seller/u/99999/"):
+            self.assertEqual(self.client.get(url).status_code, 404)
 
 
 class PrivacyPageTests(TestCase):
@@ -214,9 +216,11 @@ class NavigationTests(TestCase):
         self.client.force_login(make_user("nina"))
         nav = self.client.get("/").content.decode().split("</nav>")[0]
         for name in ("store:home", "store:shop", "seller:product_create",
-                     "chat:inbox", "cart:detail", "orders:list", "seller:dashboard",
+                     "cart:detail", "orders:list", "seller:dashboard",
                      "accounts:logout"):
             self.assertIn(f'"{reverse(name)}"', nav)
+        self.assertNotIn(f'"{reverse("chat:inbox")}"', nav)
+        self.assertNotIn("Messages", nav)
         for name in ("store:services", "store:about", "store:contact"):
             self.assertNotIn(f'"{reverse(name)}"', nav)
         self.assertNotIn("Services", nav)
@@ -266,7 +270,7 @@ class OwnListingTests(TestCase):
         mine = make_product("My Lamp", seller=seller, status="approved",
                             is_featured=True)
         add = reverse("cart:add", args=[mine.pk])
-        pages = ["/", "/shop/", "/search/?q=lamp", "/seller/meera/",
+        pages = ["/", "/shop/", "/search/?q=lamp", f"/seller/u/{seller.pk}/",
                  mine.category.get_absolute_url(), mine.get_absolute_url()]
         for url in pages:
             self.assertContains(self.client.get(url), add)  # visitors can buy

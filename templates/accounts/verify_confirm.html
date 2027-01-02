@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Verify your college email{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:460px">
+  <div class="card shadow-sm"><div class="card-body p-4 text-center">
+    {% if valid %}
+      <h1 class="h4 fw-bold mb-3">Verify {{ profile.college_email }}?</h1>
+      <form method="post">{% csrf_token %}
+        <button class="btn btn-primary w-100" type="submit">Yes, this is my college email</button>
+      </form>
+    {% else %}
+      <h1 class="h4 fw-bold mb-3">This link doesn't work</h1>
+      <p class="mb-0">It may have expired, been used already, or belong to another account. <a href="{% url 'accounts:verify' %}">Check your status or get a new link</a></p>
+    {% endif %}
+  </div></div>
+</div>
+{% endblock %}

@@ -97,17 +97,17 @@ class ProductModelTests(TestCase):
         with self.assertRaises(ValidationError):
             p.full_clean()
 
-    def test_image_resized_to_600_square(self):
+    def test_image_made_1000_square(self):
         p = make_product(image=image_file(size=(1200, 800)))
         with Image.open(p.image.path) as img:
-            self.assertEqual(img.size, (600, 600))
+            self.assertEqual(img.size, (1000, 1000))
             self.assertEqual(img.format, "JPEG")
 
     def test_rgba_image_converted(self):
         p = make_product(image=image_file(size=(300, 900), mode="RGBA"))
         with Image.open(p.image.path) as img:
             self.assertEqual(img.mode, "RGB")
-            self.assertEqual(img.size, (600, 600))
+            self.assertEqual(img.size, (1000, 1000))
 
     def test_image_not_reprocessed_on_plain_save(self):
         p = make_product(image=image_file())

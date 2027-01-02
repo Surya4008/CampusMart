@@ -83,7 +83,7 @@ class ProductAdminTests(AdminTestCase):
         official = make_product(stock=0)
         listing = make_product(seller=make_user("lee"), stock=3)
         self.assertEqual(admin.seller_display(official), "CampusMart Store")
-        self.assertEqual(admin.seller_display(listing), "lee")
+        self.assertEqual(admin.seller_display(listing), "lee@college.edu")
         self.assertIn("Out of stock", admin.stock_badge(official))
         self.assertIn("Low", admin.stock_badge(listing))
         self.assertEqual(admin.thumbnail(official), "—")

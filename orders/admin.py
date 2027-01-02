@@ -26,7 +26,7 @@ class OrderAdmin(admin.ModelAdmin):
     list_editable = ["status"]
     list_filter = ["status", "created"]
     date_hierarchy = "created"
-    search_fields = ["number", "user__username", "full_name", "email", "phone"]
+    search_fields = ["number", "user__email", "full_name", "email", "phone"]
     readonly_fields = ["number", "user", "total", "created", "updated"]
     inlines = [OrderItemInline]
     list_select_related = ["user"]

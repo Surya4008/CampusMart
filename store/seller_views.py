@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Q, Sum, F
 from django.shortcuts import get_object_or_404, redirect, render
 
+from accounts.students import verified_student_required
 from orders.models import OrderItem
 
 from .forms import ProductForm
@@ -47,14 +48,11 @@ def seller_orders(request):
     )
 
 
-@login_required
+@verified_student_required
 def product_create(request):
     form = ProductForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
-        product = form.save(commit=False)
-        product.seller = request.user
-        product.status = Product.Status.PENDING
-        product.save()
+        product = form.save_listing(request.user)
         messages.success(
             request,
             f"“{product.name}” was submitted. An admin will review it before it appears in the shop.",
@@ -63,16 +61,13 @@ def product_create(request):
     return render(request, "seller/product_form.html", {"form": form, "is_new": True})
 
 
-@login_required
+@verified_student_required
 def product_edit(request, pk):
     product = _own_product(request, pk)
     form = ProductForm(request.POST or None, request.FILES or None, instance=product)
     if request.method == "POST" and form.is_valid():
-        product = form.save(commit=False)
         # Any edit goes back through moderation.
-        product.status = Product.Status.PENDING
-        product.rejected_reason = ""
-        product.save()
+        product = form.save_listing(request.user)
         messages.success(
             request,
             f"“{product.name}” was updated. An admin will review it before it "

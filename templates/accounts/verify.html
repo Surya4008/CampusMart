@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load socialaccount %}
+{% block title %}Verify your college email{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:520px">
+  <div class="card shadow-sm"><div class="card-body p-4">
+    {% if verified %}
+      <h1 class="h4 fw-bold mb-3">You're a verified student</h1>
+      <p class="mb-0">{{ user.student_profile.college_email }} is verified. You can sell, chat and check out.</p>
+    {% else %}
+      <h1 class="h4 fw-bold mb-3">Verify your college email</h1>
+      <p class="small text-muted">You only do this once. Until then you can browse and fill your cart, but not sell, chat or check out.</p>
+      {% if email_enabled %}
+      <form method="post" novalidate>{% csrf_token %}
+        {% include "includes/form_fields.html" %}
+        <button class="btn btn-primary w-100" type="submit">Send verification link</button>
+      </form>
+      {% else %}
+      <div class="alert alert-warning">This site can't send email yet, so verification links aren't available.</div>
+      {% endif %}
+      {% if GOOGLE_LOGIN_ENABLED %}
+      {% url 'accounts:verify' as here %}
+      <form class="mt-3" method="post" action="{% provider_login_url 'google' process='connect' next=here %}">{% csrf_token %}
+        <button type="submit" class="btn btn-outline-dark w-100"><i class="bi bi-google"></i> Verify with your college Google account</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </div></div>
+</div>
+{% endblock %}

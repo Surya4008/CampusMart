@@ -1,0 +1,24 @@
+{# Messages and the reply box: used by the full page and by the chat panel. #}
+<div id="chat-log" class="cm-chat-log" role="log" aria-label="Messages" tabindex="0" data-last-id="{{ last_id|default:0 }}">
+  {% for m in history %}
+  <div class="cm-bubble{% if m.mine %} cm-bubble-mine{% endif %}">
+    {% if m.product %}<a class="cm-bubble-product" href="{{ m.product_url }}"><i class="bi bi-tag"></i> {{ m.product }}</a>{% endif %}
+    <div class="cm-bubble-text">{{ m.text }}</div>
+    <div class="cm-bubble-time">{{ m.time }}</div>
+  </div>
+  {% empty %}<p id="chat-empty" class="text-muted text-center my-auto">No messages yet. Say hello!</p>{% endfor %}
+</div>
+<div class="cm-chat-reply">
+  {% if needs_verification %}
+  <p class="small mb-0"><a href="{% url 'accounts:verify' %}">Verify your college email</a> to send messages.</p>
+  {% else %}
+  <form method="post" id="chat-form">{% csrf_token %}
+    <div id="chat-product" class="small mb-2"{% if not product %} hidden{% endif %}><i class="bi bi-tag"></i> Asking about <strong>{{ product.name }}</strong>
+      <input type="hidden" name="product" value="{{ product.pk }}"></div>
+    <div class="d-flex gap-2 align-items-end">
+      <textarea class="form-control" name="text" rows="2" maxlength="{{ max_length|default:2000 }}" placeholder="Write a message…" aria-label="Message" required></textarea>
+      <button class="btn btn-primary" type="submit" aria-label="Send"><i class="bi bi-send"></i></button>
+    </div>
+  </form>
+  {% endif %}
+</div>

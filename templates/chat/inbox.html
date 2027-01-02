@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load account_tags %}
 {% block title %}Messages{% endblock %}
 {% block content %}
 <div class="container mt-4" style="max-width:760px">
@@ -7,9 +8,9 @@
   <div class="list-group shadow-sm">
     {% for row in rows %}
     <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3" href="{{ row.url }}">
-      <i class="bi bi-person-circle fs-3 text-primary"></i>
+      {% if row.product.image %}<img src="{{ row.product.image.url }}" alt="" class="cm-chat-photo">{% else %}<span class="cm-chat-photo"><i class="bi bi-person"></i></span>{% endif %}
       <div class="flex-grow-1 overflow-hidden">
-        <div class="{% if row.unread %}fw-bold{% endif %}">{{ row.other.username }}</div>
+        <div class="{% if row.unread %}fw-bold{% endif %}">{{ row.other|display_name }}{% if row.product %} <span class="text-muted fw-normal">· {{ row.product.name }}</span>{% endif %}</div>
         {% if row.last %}<div class="small text-muted text-truncate">{% if row.last.sender_id == user.pk %}You: {% endif %}{{ row.last.text }}</div>{% endif %}
       </div>
       <div class="text-end small text-muted text-nowrap">
