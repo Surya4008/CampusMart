@@ -40,6 +40,7 @@ LOGIN_WINDOW = timedelta(minutes=10)
 login_by_email = Throttle("login-email", 5, LOGIN_WINDOW)
 # Higher, because everyone on the campus Wi-Fi may share one address.
 login_by_ip = Throttle("login-ip", 50, LOGIN_WINDOW)
+like_toggle = Throttle("like", 30, timedelta(minutes=1))
 verification_mail = Throttle("verify-mail", 3, timedelta(hours=1))
 
 

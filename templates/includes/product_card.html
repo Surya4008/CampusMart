@@ -1,5 +1,7 @@
 {% load store_tags %}
 <div class="card h-100 product-card">
+  {% with photos=product|photo_urls %}
+  {% if photos %}<div class="cm-card-photos" data-card-photos="{{ photos }}">{% endif %}
   <a href="{{ product.get_absolute_url }}" class="ratio ratio-1x1 cm-photo" tabindex="-1" aria-hidden="true">
     {% if product.image %}
       <img src="{{ product.image.url }}" class="object-fit-cover" alt="" loading="lazy">
@@ -7,11 +9,11 @@
       <span class="d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image fs-1"></i></span>
     {% endif %}
   </a>
+  {% if photos %}<span class="cm-dots" aria-hidden="true">{% for photo in product.gallery %}<i{% if forloop.first %} class="on"{% endif %}></i>{% endfor %}</span></div>{% endif %}
+  {% endwith %}
   <div class="card-body d-flex flex-column">
-    <div class="d-flex flex-wrap align-items-center gap-2">
-      <span class="cm-price">₹{{ product.price|floatformat:"2g" }}</span>
-      <span class="badge cm-condition">{{ product.get_condition_display }}</span>
-    </div>
+    {% include "includes/price.html" %}
+    <div><span class="badge cm-condition">{{ product.get_condition_display }}</span></div>
     <h3 class="card-title"><a href="{{ product.get_absolute_url }}" class="text-reset text-decoration-none">{{ product.name }}</a></h3>
     <div class="cm-meta">
       {% if product.is_official %}<i class="bi bi-patch-check-fill" aria-hidden="true"></i> CampusMart Store
@@ -32,4 +34,6 @@
       {% endif %}
     </div>
   </div>
+  {# Last in the page order, so the product name comes first for the keyboard. #}
+  <div class="cm-card-actions">{% include "includes/like_button.html" %}{% share_button product %}</div>
 </div>

@@ -44,7 +44,7 @@ class HomePageTests(TestCase):
 
     def test_price_shown_in_rupees(self):
         make_product("Lamp", price="1499.00")
-        self.assertContains(self.client.get("/"), "₹1,499.00")
+        self.assertContains(self.client.get("/"), "₹1,499<")
 
 
 class CategoryPageTests(TestCase):

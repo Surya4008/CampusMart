@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load store_tags %}
 {% block title %}Your cart{% endblock %}
 {% block content %}
 <div class="container mt-4">
@@ -15,7 +16,7 @@
             </div>
             <div class="col-9 col-md-4">
               <a href="{{ product.get_absolute_url }}" class="fw-semibold text-reset">{{ product.name }}</a>
-              <div class="small text-muted"><span class="cm-num">₹{{ item.price|floatformat:"2g" }}</span> each</div>
+              <div class="small text-muted"><span class="cm-num">{{ item.price|rupees }}</span> each</div>
             </div>
             <div class="col-7 col-md-3">
               <form method="post" action="{% url 'cart:update' product.pk %}" class="d-flex gap-1">{% csrf_token %}
@@ -25,7 +26,7 @@
               </form>
             </div>
             <div class="col-5 col-md-3 text-end">
-              <div class="cm-price">₹{{ item.total|floatformat:"2g" }}</div>
+              <div class="cm-price">{{ item.total|rupees }}</div>
               <form method="post" action="{% url 'cart:remove' product.pk %}">{% csrf_token %}
                 <button class="btn btn-link btn-sm text-danger p-0" type="submit"><i class="bi bi-trash"></i> Remove</button>
               </form>
@@ -42,7 +43,7 @@
       <div class="card shadow-sm"><div class="card-body">
         <h2 class="h5">Summary</h2>
         <div class="d-flex justify-content-between"><span>Items</span><span>{{ cart_count }}</span></div>
-        <div class="d-flex justify-content-between fw-bold fs-5 mt-2"><span>Total</span><span class="cm-price" data-testid="cart-total">₹{{ cart_total|floatformat:"2g" }}</span></div>
+        <div class="d-flex justify-content-between fw-bold fs-5 mt-2"><span>Total</span><span class="cm-price" data-testid="cart-total">{{ cart_total|rupees }}</span></div>
         <a href="{% url 'orders:checkout' %}" class="btn btn-primary w-100 mt-3">Proceed to checkout</a>
       </div></div>
     </div>

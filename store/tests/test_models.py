@@ -31,7 +31,7 @@ class CategoryModelTests(TestCase):
         again, created = Category.get_or_create_by_name("lab COATS")
         self.assertFalse(created)
         self.assertEqual(first.pk, again.pk)
-        self.assertEqual(Category.objects.count(), 1)
+        self.assertEqual(Category.objects.filter(name__iexact="lab coats").count(), 1)
 
     def test_get_or_create_by_name_collapses_whitespace(self):
         cat, _ = Category.get_or_create_by_name("  Lab    Coats ")

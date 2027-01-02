@@ -58,7 +58,11 @@ h6, .h6 { font-size: var(--cm-text-body); }
 .cm-meta { font-size: var(--cm-text-meta); color: #475569; }
 .cm-price, .cm-num, .table { font-variant-numeric: tabular-nums; }
 .cm-price { font-size: var(--cm-text-h5); font-weight: 600; line-height: var(--cm-leading-tight); }
-.cm-price-lg { font-size: var(--cm-text-h1); }
+.cm-price-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
+.cm-actual { color: #64748b; font-size: var(--cm-text-card); font-variant-numeric: tabular-nums; }
+.cm-discount { color: #15803d; font-size: var(--cm-text-card); font-weight: 600; white-space: nowrap; }
+.cm-price-line-lg .cm-price { font-size: var(--cm-text-h1); font-weight: 700; }
+.cm-price-line-lg :is(.cm-actual, .cm-discount) { font-size: var(--cm-text-h5); }
 
 /* Bootstrap's own shades are too light for small text on this background. */
 .text-danger { color: #b91c1c !important; }
@@ -88,12 +92,25 @@ h6, .h6 { font-size: var(--cm-text-body); }
 .cm-main-links .nav-link { text-transform: uppercase; letter-spacing: .08em; font-size: var(--cm-text-card); font-weight: 600; padding: .5rem 1rem !important; border-radius: 999px; white-space: nowrap; }
 .cm-main-links .nav-link:hover, .cm-main-links .nav-link:focus-visible { background: rgba(13, 42, 102, .12); }
 .cm-main-links .nav-link.active { background: #1c45a8; color: #fff; }
+.cm-main-links button.nav-link { text-align: left; }
+.cm-cat-menu { display: none; list-style: none; margin: 0; padding: .5rem 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: var(--cm-shadow-2); }
+.cm-cat-menu.show { display: block; }
+/* What Bootstrap's .dropdown-item expects from a .dropdown-menu around it. */
+.cm-cat-menu, .cm-share-menu { --bs-dropdown-item-padding-x: 1rem; --bs-dropdown-item-padding-y: .375rem; --bs-dropdown-link-color: #1e293b; --bs-dropdown-link-hover-color: #0f172a; --bs-dropdown-link-hover-bg: #f1f5f9; --bs-dropdown-link-active-color: #fff; --bs-dropdown-link-active-bg: var(--cm-primary); --bs-dropdown-item-border-radius: 0; }
+.cm-cat-item { position: relative; display: flex; flex-wrap: wrap; }
+.cm-cat-menu .dropdown-item { display: flex; align-items: center; justify-content: flex-start; gap: .5rem; flex: 1; width: auto; }
+.cm-cat-more { width: var(--cm-tap); border: 0; background: none; color: inherit; }
+.cm-cat-item:hover > .cm-cat-more, .cm-cat-item.open > .cm-cat-more { background: #f1f5f9; }
+.cm-cat-sub { display: none; list-style: none; margin: 0; padding: .5rem 0; }
+.cm-cat-item.open > .cm-cat-sub { display: block; }
 .cm-verify-banner { background: #fef3c7; color: #713f12; font-size: var(--cm-text-card); }
 
 /* --- Home ------------------------------------------------------------------ */
 .cm-hero { background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 60%, #2563eb 100%); }
 .cm-hero-title { font-size: var(--cm-text-h1); font-weight: 700; }
-.cm-hero-icon { font-size: 12rem; opacity: .25; }
+.cm-hero-icon { font-size: 7rem; line-height: 1; opacity: .25; }
+/* The SVG is used as a stencil, so the icon takes the colour of the text. */
+.cm-category-icon { flex: none; width: 1.25em; height: 1.25em; background: currentColor; -webkit-mask: var(--cm-icon) center / contain no-repeat; mask: var(--cm-icon) center / contain no-repeat; }
 .cm-category-strip { scrollbar-width: thin; }
 .cm-category-strip .btn { flex: none; }
 
@@ -104,8 +121,26 @@ h6, .h6 { font-size: var(--cm-text-body); }
 .product-card:hover, .product-card:focus-within { box-shadow: var(--cm-shadow-2); }
 .product-card .card-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--cm-text-card); font-weight: 500; line-height: var(--cm-leading); min-height: 3em; margin: var(--cm-space-1) 0 0; }
 .product-card .cm-meta { line-height: 1.75; }
+/* Extra photos lie on top of the cover and only ever fade. */
+.cm-card-photos { position: relative; }
+.cm-card-photos .cm-photo { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cm-extra-photo { opacity: 0; }
+.cm-extra-photo.on { opacity: 1; }
+.cm-dots { position: absolute; top: 100%; left: 0; right: 0; display: flex; justify-content: center; gap: 4px; padding-top: 3px; pointer-events: none; }
+.cm-dots i { width: 5px; height: 5px; border-radius: 50%; background: #cbd5e1; }
+.cm-dots .on { background: var(--cm-primary); }
+/* Like and share: round buttons on a card, normal buttons on the product page. */
+.cm-card-actions { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .25rem; }
+.cm-card-actions .cm-action { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; min-width: 2.25rem; height: 2.25rem; padding: 0 .5rem; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .94); color: #334155; font-size: var(--cm-text-card); font-weight: 600; text-decoration: none; box-shadow: var(--cm-shadow-1); }
+.cm-card-actions :is(button, a).cm-action:hover { background: #fff; color: #be123c; box-shadow: var(--cm-shadow-2); }
+.cm-action[aria-pressed="true"] .bi, span.cm-action .bi { color: #be123c; }
+.btn.cm-action[aria-pressed="true"]:hover .bi { color: inherit; }
+.cm-share-menu { position: fixed; inset: auto; margin: 0; padding: .5rem 0; width: 12rem; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: var(--cm-shadow-3); }
+.cm-share-menu::backdrop { background: transparent; }
+.cm-share-menu .dropdown-item { display: flex; align-items: center; gap: .75rem; min-height: var(--cm-tap); }
 .cm-condition { background: #e0e7ff; color: #1e3a8a; font-weight: 600; }
 .cm-verified { background: #dcfce7; color: #166534; font-weight: 600; }
+.cm-rule { display: block; } /* not .d-block, which overrides [hidden] */
 /* One photo fills the strip; thumbnails and swiping scroll to the others. */
 .cm-gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .cm-gallery::-webkit-scrollbar { display: none; }
@@ -191,6 +226,15 @@ h6, .h6 { font-size: var(--cm-text-body); }
 .cm-prose [id] { scroll-margin-top: 6rem; }
 
 /* --- Filters: sidebar on large screens, bottom sheet below ------------------- */
+@media (min-width: 1200px) {
+  .cm-cat-menu { position: absolute; top: 100%; z-index: 1000; min-width: 15rem; }
+  .cm-cat-more { width: 2.25rem; }
+  .cm-cat-sub { position: absolute; top: -.5rem; left: 100%; min-width: 12rem; background: #fff; border: 1px solid var(--bs-border-color-translucent); border-radius: var(--bs-border-radius); box-shadow: var(--cm-shadow-2); }
+}
+@media (max-width: 1199.98px) {
+  .cm-cat-sub { width: 100%; padding: 0 0 0 1.5rem; }
+  .cm-cat-item.open > .cm-cat-more .bi { display: inline-block; rotate: 90deg; }
+}
 @media (min-width: 992px) {
   .cm-filter-sheet .offcanvas-body { overflow: visible; }
   .cm-filter-sheet form { width: 100%; }
@@ -212,6 +256,9 @@ h6, .h6 { font-size: var(--cm-text-body); }
   .btn:not(.w-100) { min-width: var(--cm-tap); }
   .btn-link.btn-sm, .cm-footer li a, .cm-footer-bottom a { display: inline-flex; align-items: center; min-height: var(--cm-tap); }
   .cm-footer li { margin: 0; }
+  /* 44px to touch, but the see-through border makes the circle look smaller. */
+  .cm-card-actions { top: .125rem; right: .125rem; gap: 0; }
+  .cm-card-actions .cm-action { min-width: var(--cm-tap); height: var(--cm-tap); padding: 0 .375rem; border: 5px solid transparent; background-clip: padding-box; box-shadow: none !important; }
   .cm-toasts { top: auto; right: 50%; bottom: calc(5.5rem + var(--cm-bottom-bar) + env(safe-area-inset-bottom)); transform: translateX(50%); }
 
   body:has(.cm-action-bar) { --cm-bottom-bar: 4.75rem; }
@@ -236,6 +283,7 @@ h6, .h6 { font-size: var(--cm-text-body); }
   .product-card { transition: transform .18s ease, box-shadow .18s ease; }
   .product-card:hover { transform: translateY(-2px); }
   .btn:active:not(:disabled), .cm-fab:active { transform: scale(.98); }
+  .cm-extra-photo { transition: opacity .2s ease; }
   .cm-navbar { transition: box-shadow .2s ease; }
   .cm-fab { transition: translate .15s ease, background-color .15s ease; }
   .cm-chat-panel:not([hidden]) { animation: cm-rise .18s ease; }

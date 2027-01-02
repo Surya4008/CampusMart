@@ -45,7 +45,7 @@ class CheckoutFlowTests(TestCase):
         self.fill_cart()
         r = self.client.get(reverse("orders:checkout"))
         self.assertEqual(r.context["form"].initial["full_name"], "Priya Sharma")
-        self.assertContains(r, "₹1,698.00")
+        self.assertContains(r, "₹1,698<")
 
     def test_successful_checkout(self):
         self.fill_cart()
@@ -116,7 +116,7 @@ class OrderHistoryTests(TestCase):
         r = self.client.get(reverse("orders:list"))
         self.assertContains(r, self.order.number)
         self.assertContains(r, "Calculator × 2")
-        self.assertContains(r, "₹2,300.00")
+        self.assertContains(r, "₹2,300<")
         self.assertContains(r, "Pending")
 
     def test_order_list_requires_login(self):
@@ -126,7 +126,7 @@ class OrderHistoryTests(TestCase):
     def test_order_detail(self):
         r = self.client.get(self.order.get_absolute_url())
         self.assertContains(r, "Priya Sharma")
-        self.assertContains(r, "₹1,150.00")
+        self.assertContains(r, "₹1,150<")
 
     def test_other_users_order_is_404(self):
         self.client.force_login(make_user())
@@ -150,7 +150,7 @@ class OrderHistoryTests(TestCase):
         self.product.save()
         r = self.client.get(self.order.get_absolute_url())
         self.assertContains(r, "Calculator")
-        self.assertContains(r, "₹1,150.00")
+        self.assertContains(r, "₹1,150<")
         self.product.delete()
         item = self.order.items.get()
         self.assertIsNone(item.product)

@@ -4,20 +4,27 @@ from django.db.models import Count
 from django.utils.html import format_html
 
 from .forms import PhotoField
-from .models import Category, Product, ProductImage
+from .models import Category, Product, ProductImage, Report
 from .photos import MAX_PHOTOS
 
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ["name", "slug", "is_active", "product_count"]
+    list_display = ["full_name", "slug", "icon", "is_active", "product_count"]
     list_editable = ["is_active"]
-    list_filter = ["is_active"]
+    list_filter = ["is_active", ("parent", admin.RelatedOnlyFieldListFilter)]
     search_fields = ["name"]
     prepopulated_fields = {"slug": ("name",)}
 
     def get_queryset(self, request):
-        return super().get_queryset(request).annotate(_product_count=Count("products"))
+        return super().get_queryset(request).grouped().annotate(
+            _product_count=Count("products", distinct=True)
+            + Count("children__products", distinct=True)
+        )
+
+    @admin.display(description="Name", ordering="name")
+    def full_name(self, obj):
+        return obj.full_name
 
     @admin.display(description="Products", ordering="_product_count")
     def product_count(self, obj):
@@ -40,6 +47,17 @@ class StockStatusFilter(admin.SimpleListFilter):
         if self.value() == "ok":
             return queryset.filter(stock__gt=low)
         return queryset
+
+
+class PriceFilter(admin.SimpleListFilter):
+    title = "price check"
+    parameter_name = "price_check"
+
+    def lookups(self, request, model_admin):
+        return [("suspicious", "More than 90% off")]
+
+    def queryset(self, request, queryset):
+        return queryset.suspicious_price() if self.value() else queryset
 
 
 class OwnerFilter(admin.SimpleListFilter):
@@ -91,18 +109,19 @@ class ProductImageInline(admin.TabularInline):
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
     list_display = [
-        "thumbnail", "name", "category", "seller_display", "price", "stock",
+        "thumbnail", "name", "category", "seller_display", "actual_price",
+        "price", "price_check", "stock",
         "stock_badge", "available", "is_featured", "status", "condition", "location",
         "created",
     ]
     list_display_links = ["thumbnail", "name"]
     list_editable = ["price", "stock", "available", "is_featured"]
-    list_filter = ["status", OwnerFilter, StockStatusFilter, "available",
+    list_filter = ["status", PriceFilter, OwnerFilter, StockStatusFilter, "available",
                    "is_featured", "condition", "category"]
     list_select_related = ["category", "seller"]
     search_fields = ["name", "description", "seller__username", "seller__email"]
     prepopulated_fields = {"slug": ("name",)}
-    readonly_fields = ["created", "updated"]
+    readonly_fields = ["category_rule", "price_check", "created", "updated"]
     inlines = [ProductImageInline]
     autocomplete_fields = ["category"]
     raw_id_fields = ["seller"]
@@ -111,9 +130,9 @@ class ProductAdmin(admin.ModelAdmin):
         "make_available", "make_unavailable",
     ]
     fieldsets = [
-        (None, {"fields": ["name", "slug", "category", "seller", "description",
+        (None, {"fields": ["name", "slug", "category", "category_rule", "seller", "description",
                            "condition", "location"]}),
-        ("Pricing & stock", {"fields": ["price", "stock"]}),
+        ("Pricing & stock", {"fields": ["actual_price", "price", "price_check", "stock"]}),
         ("Visibility", {"fields": ["available", "is_featured", "status",
                                    "rejected_reason"]}),
         ("Timestamps", {"fields": ["created", "updated"], "classes": ["collapse"]}),
@@ -128,6 +147,10 @@ class ProductAdmin(admin.ModelAdmin):
             )
         return "—"
 
+    @admin.display(description="Category rule")
+    def category_rule(self, obj):
+        return (obj.category_id and obj.category.rule) or "—"
+
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         form.instance.sync_cover()
@@ -135,6 +158,15 @@ class ProductAdmin(admin.ModelAdmin):
     @admin.display(description="Seller", ordering="seller__email")
     def seller_display(self, obj):
         return (obj.seller.email or obj.seller.username) if obj.seller else "CampusMart Store"
+
+    @admin.display(description="Price check")
+    def price_check(self, obj):
+        if obj.pk and obj.has_suspicious_price:
+            return format_html(
+                '<b style="color:#dc3545">{}</b>',
+                f"{obj.discount_percent}% off: is the actual price real?",
+            )
+        return "OK"
 
     @admin.display(description="Stock status")
     def stock_badge(self, obj):
@@ -180,6 +212,19 @@ class ProductAdmin(admin.ModelAdmin):
     @admin.action(description="Mark as unavailable")
     def make_unavailable(self, request, queryset):
         self.message_user(request, f"{queryset.update(available=False)} hidden.")
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = ["product", "reason", "reporter", "created", "resolved"]
+    list_editable = ["resolved"]
+    list_filter = ["resolved", "reason"]
+    list_select_related = ["product", "reporter"]
+    search_fields = ["product__name", "details"]
+    readonly_fields = ["product", "reporter", "reason", "details", "created"]
+
+    def has_add_permission(self, request):
+        return False
 
 
 admin.site.site_header = "CampusMart Admin"

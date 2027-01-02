@@ -48,7 +48,7 @@ class PhaseOneMigrationTests(TransactionTestCase):
         moved = timezone.localtime(student.created)
         self.assertEqual(moved.date(), date(2026, 11, 2))
         self.assertEqual(moved.time(), timezone.localtime(made).time())
-        self.assertTrue(apps.get_model("store", "Category").objects.get().is_active)
+        self.assertTrue(apps.get_model("store", "Category").objects.get(slug="c").is_active)
         numbers = set(apps.get_model("orders", "Order").objects.values_list(
             "number", flat=True))
         self.assertEqual(len(numbers), 3)

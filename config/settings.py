@@ -321,6 +321,15 @@ STORAGES = {
 # Site details (shown in the footer and privacy policy)
 # ---------------------------------------------------------------------------
 SITE_NAME = "CampusMart"
+# The public address, used in shared links and link previews. Never taken from
+# the request, which could name another host.
+SITE_URL = (
+    os.environ.get("SITE_URL", "").strip()
+    or os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "")  # set by Vercel
+    or "http://localhost:8000"
+).rstrip("/")
+if "://" not in SITE_URL:
+    SITE_URL = f"https://{SITE_URL}"
 # Blank hides every e-mail link on the site.
 CONTACT_EMAIL = os.environ.get("CAMPUSMART_CONTACT_EMAIL", "").strip()
 CAMPUS_ADDRESS = os.environ.get(

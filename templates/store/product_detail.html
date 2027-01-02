@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static store_tags %}
 {% block title %}{{ product.name }}{% endblock %}
+{% block social %}{% social_tags product %}{% endblock %}
 {% block content %}
 <div class="container mt-4">
   {% if not product.is_public %}
@@ -13,6 +14,7 @@
   {% endif %}
   <nav aria-label="breadcrumb"><ol class="breadcrumb">
     <li class="breadcrumb-item"><a href="{% url 'store:home' %}">Home</a></li>
+    {% if product.category.parent %}<li class="breadcrumb-item"><a href="{{ product.category.parent.get_absolute_url }}">{{ product.category.parent.name }}</a></li>{% endif %}
     <li class="breadcrumb-item"><a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{{ product.name }}</li>
   </ol></nav>
@@ -26,7 +28,7 @@
         {% else %}<span class="text-muted">Sold by {% include "includes/seller_link.html" with seller=product.seller %}</span>{% endif %}
       </div>
       <h1 class="h2 fw-bold">{{ product.name }}</h1>
-      <p class="cm-price cm-price-lg my-3">₹{{ product.price|floatformat:"2g" }}</p>
+      <div class="my-3">{% include "includes/price.html" with large=True %}</div>
       <p class="mb-2">
         <span class="badge cm-condition">{{ product.get_condition_display }}</span>
         {% if product.stock_status == "out" %}<span class="badge text-bg-secondary">Out of stock</span>
@@ -37,6 +39,7 @@
         {% if product.location %}<span class="me-3"><i class="bi bi-geo-alt"></i> {{ product.location }}</span>{% endif %}
         <span><i class="bi bi-calendar3"></i> Posted {{ product.created|date:"j M Y" }}</span>
       </p>
+      <div class="d-flex gap-2 mb-3">{% include "includes/like_button.html" with wide=True %}{% share_button product wide=True %}</div>
       <div class="mb-4" style="white-space: pre-line">{{ product.description }}</div>
       {# On phones this bar stays at the bottom of the screen. #}
       {% if is_owner or product.seller or product.is_public and product.in_stock %}
@@ -62,6 +65,7 @@
         <p class="small mt-3 mb-0">Questions? <a href="{% url 'store:contact' %}">Contact the CampusMart Store</a></p>
       {% endif %}
       <p class="small text-muted mt-3">Category: <a href="{{ product.category.get_absolute_url }}">{{ product.category.name }}</a></p>
+      {% if not is_owner %}<p class="small"><a href="{% url 'store:report' product.slug %}" rel="nofollow"><i class="bi bi-flag" aria-hidden="true"></i> Report this listing</a></p>{% endif %}
     </div>
   </div>
   {% if related %}

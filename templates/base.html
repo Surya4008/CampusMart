@@ -1,10 +1,11 @@
-{% load static %}<!DOCTYPE html>
+{% load static store_tags %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="CampusMart: the marketplace for verified college students to buy and sell new and second-hand items.">
   <title>{% block title %}{{ SITE_NAME }}{% endblock %} · {{ SITE_NAME }}</title>
+  {% block social %}{% social_tags %}{% endblock %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
@@ -36,8 +37,14 @@
 {# The messages pages are the chat themselves. #}
 {% if request.resolver_match.namespace != "chat" %}{% include "includes/chat_widget.html" %}{% endif %}
 
+{% include "includes/share_menu.html" %}
+
 <script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
 <script src="{% static 'js/campusmart.js' %}"></script>
+<script src="{% static 'js/category-menu.js' %}"></script>
+<script src="{% static 'js/likes.js' %}"></script>
+<script src="{% static 'js/share.js' %}"></script>
+<script src="{% static 'js/card-photos.js' %}"></script>
 <script src="{% static 'js/chat-thread.js' %}"></script>
 <script src="{% static 'js/chat-panel.js' %}"></script>
 {% if user.is_authenticated %}<script src="{% static 'js/chat-notify.js' %}"></script>{% endif %}

@@ -19,18 +19,7 @@
       <ul class="navbar-nav cm-main-links ms-auto gap-xl-1">
         <li class="nav-item"><a class="nav-link{% if here == "store:home" %} active{% endif %}" {% if here == "store:home" %}aria-current="page" {% endif %}href="{% url 'store:home' %}">Home</a></li>
         <li class="nav-item"><a class="nav-link{% if here == "store:shop" %} active{% endif %}" {% if here == "store:shop" %}aria-current="page" {% endif %}href="{% url 'store:shop' %}">Shop</a></li>
-        <li class="nav-item dropdown">
-          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-            Categories
-          </a>
-          <ul class="dropdown-menu">
-            {% for c in nav_categories %}
-              <li><a class="dropdown-item" href="{{ c.get_absolute_url }}">{{ c.name }}</a></li>
-            {% empty %}
-              <li><span class="dropdown-item-text text-muted">No categories yet</span></li>
-            {% endfor %}
-          </ul>
-        </li>
+        {% include "includes/category_menu.html" %}
         <li class="nav-item"><a class="nav-link{% if here == "seller:product_create" %} active{% endif %}" {% if here == "seller:product_create" %}aria-current="page" {% endif %}href="{% url 'seller:product_create' %}">Sell</a></li>
       </ul>
 
@@ -48,6 +37,7 @@
             </a>
             <ul class="dropdown-menu dropdown-menu-end">
               <li><a class="dropdown-item" href="{% url 'orders:list' %}"><i class="bi bi-bag"></i> My orders</a></li>
+              <li><a class="dropdown-item" href="{% url 'store:liked' %}"><i class="bi bi-heart"></i> Liked items</a></li>
               <li><a class="dropdown-item" href="{% url 'seller:dashboard' %}"><i class="bi bi-shop"></i> Seller dashboard</a></li>
               {% if user.is_staff %}<li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-speedometer2"></i> Admin</a></li>{% endif %}
               <li><hr class="dropdown-divider"></li>
@@ -71,7 +61,7 @@
   <div class="container">
       <form class="d-flex cm-search mx-auto" role="search" action="{% url 'store:search' %}" method="get">
         <div class="input-group">
-          <input class="form-control" type="search" name="q" placeholder="Search textbooks, gadgets, dorm essentials…" aria-label="Search" value="{{ query|default:'' }}">
+          <input class="form-control" type="search" name="q" placeholder="Search books, gadgets, furniture…" aria-label="Search" value="{{ query|default:'' }}">
           <button class="btn btn-primary" type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
         </div>
       </form>

@@ -1,0 +1,1 @@
+{% load static %}{% with icon=category.shown_icon %}{% if icon %}<span class="cm-category-icon" style="--cm-icon: url('{% static 'img/categories/'|add:icon|add:'.svg' %}')" aria-hidden="true"></span>{% endif %}{% endwith %}

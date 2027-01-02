@@ -2,15 +2,14 @@
 {% block title %}Buy & sell on campus{% endblock %}
 {% block content %}
 <section class="cm-hero text-white">
-  <div class="container py-5">
+  <div class="container py-4">
     <div class="row align-items-center g-4">
       <div class="col-lg-7">
         <span class="badge bg-light text-primary mb-3"><i class="bi bi-shield-check"></i> Verified college members only</span>
-        <h1 class="cm-hero-title">Your campus marketplace for textbooks, gadgets &amp; dorm essentials</h1>
-        <p class="lead opacity-75">Buy new from the CampusMart Store or pick up second-hand bargains from fellow students. Every listing is reviewed before it goes live.</p>
-        <div class="d-flex flex-wrap gap-2">
-          <a href="#latest" class="btn btn-light btn-lg"><i class="bi bi-bag"></i> Start shopping</a>
-          <a href="{% url 'seller:product_create' %}" class="btn btn-outline-light btn-lg"><i class="bi bi-tag"></i> Sell an item</a>
+        <h1 class="cm-hero-title">Everything campus life needs.</h1>
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <a href="#latest" class="btn btn-light"><i class="bi bi-bag"></i> Start shopping</a>
+          <a href="{% url 'seller:product_create' %}" class="btn btn-outline-light"><i class="bi bi-tag"></i> Sell an item</a>
         </div>
       </div>
       <div class="col-lg-5 d-none d-lg-block text-center">
@@ -23,7 +22,7 @@
 <section class="container mt-4">
   <div class="cm-category-strip d-flex gap-2 overflow-auto pb-2">
     {% for c in categories %}
-      <a class="btn btn-outline-primary rounded-pill text-nowrap" href="{{ c.get_absolute_url }}">{{ c.name }}</a>
+      <a class="btn btn-outline-primary rounded-pill text-nowrap d-inline-flex align-items-center gap-2" href="{{ c.get_absolute_url }}">{% include "includes/category_icon.html" with category=c %}{{ c.name }}</a>
     {% endfor %}
   </div>
 </section>

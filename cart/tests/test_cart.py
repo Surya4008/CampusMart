@@ -152,7 +152,7 @@ class CartViewTests(TestCase):
     def test_cart_page_shows_totals(self):
         self.add(self.pen, 3)
         r = self.client.get(reverse("cart:detail"))
-        self.assertContains(r, "₹60.00")
+        self.assertContains(r, "₹60<")
 
     def test_unsafe_next_is_ignored(self):
         r = self.client.post(reverse("cart:add", args=[self.pen.pk]),

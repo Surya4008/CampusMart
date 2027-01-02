@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load store_tags %}
 {% block title %}My orders{% endblock %}
 {% block content %}
 <div class="container mt-4">
@@ -13,7 +14,7 @@
           <td><a href="{{ order.get_absolute_url }}" class="text-nowrap">{{ order.number }}</a></td>
           <td class="text-nowrap">{{ order.created|date:"d M Y" }}</td>
           <td>{% for item in order.items.all %}{{ item.product_name }} × {{ item.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
-          <td class="text-end text-nowrap">₹{{ order.total|floatformat:"2g" }}</td>
+          <td class="text-end text-nowrap">{{ order.total|rupees }}</td>
           <td><span class="badge text-bg-{{ order.status_badge }}">{{ order.get_status_display }}</span></td>
         </tr>
         {% endfor %}

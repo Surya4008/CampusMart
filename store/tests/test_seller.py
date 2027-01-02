@@ -16,6 +16,7 @@ def listing_data(category=None, **extra):
         "description": "Barely used",
         "location": "Hostel B",
         "condition": "good",
+        "actual_price": "500.00",
         "price": "350.00",
         "stock": "1",
         "photos": image_file(),
@@ -137,7 +138,7 @@ class ListingCreateTests(TestCase):
         self.assertIn("category", r.context["form"].errors)
         self.client.post(url, listing_data(self.cat, new_category="Lab Coats"))
         self.assertEqual(Product.objects.get().category, self.cat)
-        self.assertEqual(Category.objects.count(), 1)
+        self.assertFalse(Category.objects.filter(name__iexact="lab coats").exists())
 
     def test_inactive_category_only_kept_by_its_own_listing(self):
         old = Category.objects.create(name="Old", is_active=False)
@@ -223,7 +224,7 @@ class SellerOrdersTabTests(TestCase):
         r = self.client.get(reverse("seller:orders"))
         self.assertContains(r, "My Book")
         self.assertContains(r, "Asha Buyer")
-        self.assertContains(r, "₹400.00")
+        self.assertContains(r, "₹400<")
         self.assertNotContains(r, "Their Book")
 
     def test_sales_survive_listing_deletion(self):

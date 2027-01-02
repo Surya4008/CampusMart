@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load store_tags %}
 {% block title %}Order {{ order.number }}{% endblock %}
 {% block content %}
 <div class="container mt-4">
@@ -17,13 +18,13 @@
           <tr>
             <td>{% if item.product and item.product.is_public %}<a href="{{ item.product.get_absolute_url }}">{{ item.product_name }}</a>{% else %}{{ item.product_name }}{% endif %}
               {% if item.seller %}<div><a class="small" data-chat-user="{{ item.seller_id }}" data-chat-product="{{ item.product_id|default:'' }}" href="{% url 'chat:thread' item.seller_id %}{% if item.product_id %}?product={{ item.product_id }}{% endif %}"><i class="bi bi-chat-dots"></i> Message seller</a></div>{% endif %}</td>
-            <td class="text-end">₹{{ item.unit_price|floatformat:"2g" }}</td>
+            <td class="text-end">{{ item.unit_price|rupees }}</td>
             <td class="text-end">{{ item.quantity }}</td>
-            <td class="text-end">₹{{ item.line_total|floatformat:"2g" }}</td>
+            <td class="text-end">{{ item.line_total|rupees }}</td>
           </tr>
           {% endfor %}
         </tbody>
-        <tfoot><tr><th colspan="3" class="text-end">Total</th><th class="text-end">₹{{ order.total|floatformat:"2g" }}</th></tr></tfoot>
+        <tfoot><tr><th colspan="3" class="text-end">Total</th><th class="text-end">{{ order.total|rupees }}</th></tr></tfoot>
       </table></div>
     </div>
     <div class="col-lg-4">

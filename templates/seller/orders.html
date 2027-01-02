@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load store_tags %}
 {% block title %}Seller orders{% endblock %}
 {% block content %}
 <div class="container mt-4">
@@ -16,7 +17,7 @@
             <a class="small" data-chat-user="{{ item.order.user_id }}" data-chat-product="{{ item.product_id|default:'' }}" href="{% url 'chat:thread' item.order.user_id %}{% if item.product_id %}?product={{ item.product_id }}{% endif %}"><i class="bi bi-chat-dots"></i> Message buyer</a></td>
           <td>{{ item.product_name }}</td>
           <td class="text-end">{{ item.quantity }}</td>
-          <td class="text-end">₹{{ item.line_total|floatformat:"2g" }}</td>
+          <td class="text-end">{{ item.line_total|rupees }}</td>
           <td><span class="badge text-bg-{{ item.order.status_badge }}">{{ item.order.get_status_display }}</span></td>
         </tr>
       {% endfor %}

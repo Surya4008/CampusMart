@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Liked items{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <h1 class="h3 fw-bold mb-3"><i class="bi bi-heart" aria-hidden="true"></i> Liked items</h1>
+  {% include "includes/product_grid.html" with products=page.object_list empty_text="Nothing here yet. Tap the heart on an item to keep it here." %}
+  {% include "includes/pagination.html" %}
+  {% if unavailable %}
+  <h2 class="h5 mt-5">No longer available</h2>
+  <ul class="list-group">
+    {% for product in unavailable %}
+    <li class="list-group-item d-flex justify-content-between align-items-center gap-3">
+      <span>{{ product.name }} <span class="badge text-bg-secondary">Unavailable</span></span>
+      <form method="post" action="{% url 'store:like' product.pk %}">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-sm btn-outline-secondary" type="submit" aria-label="Remove {{ product.name }} from liked items">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% comment %}Opens on hover, click, tap or keys: static/js/category-menu.js.
+   Not a .dropdown-menu: Bootstrap's own key handling would get in the way.{% endcomment %}
+<li class="nav-item dropdown" data-category-menu>
+  <button type="button" class="nav-link dropdown-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="category-menu">Categories</button>
+  <ul class="cm-cat-menu" id="category-menu">
+    {% for c in nav_categories %}
+    <li class="cm-cat-item">
+      <a class="dropdown-item" href="{{ c.get_absolute_url }}">{% include "includes/category_icon.html" with category=c %}{{ c.name }}</a>
+      {% if c.subcategories %}
+      <button type="button" class="cm-cat-more" aria-expanded="false" aria-haspopup="true" aria-controls="subcategories-{{ c.pk }}" aria-label="{{ c.name }} subcategories"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      <ul class="cm-cat-sub" id="subcategories-{{ c.pk }}">
+        {% for sub in c.subcategories %}<li><a class="dropdown-item" href="{{ sub.get_absolute_url }}">{% include "includes/category_icon.html" with category=sub %}{{ sub.name }}</a></li>{% endfor %}
+      </ul>
+      {% endif %}
+    </li>
+    {% empty %}
+    <li><span class="dropdown-item-text text-muted">Nothing for sale yet</span></li>
+    {% endfor %}
+  </ul>
+</li>

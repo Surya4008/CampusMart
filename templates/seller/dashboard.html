@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load store_tags %}
 {% block title %}Seller dashboard{% endblock %}
 {% block content %}
 <div class="container mt-4">
@@ -8,7 +9,7 @@
     <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Live</div><div class="fs-3 fw-bold text-success">{{ stats.approved }}</div></div></div></div>
     <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Pending</div><div class="fs-3 fw-bold text-warning">{{ stats.pending }}</div></div></div></div>
     <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Rejected</div><div class="fs-3 fw-bold text-danger">{{ stats.rejected }}</div></div></div></div>
-    <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Sales</div><div class="fs-5 fw-bold">₹{{ sales.revenue|default:0|floatformat:"2g" }}</div></div></div></div>
+    <div class="col"><div class="card text-center"><div class="card-body"><div class="small text-muted">Sales</div><div class="fs-5 fw-bold">{{ sales.revenue|default:0|rupees }}</div></div></div></div>
   </div>
   {% if listings %}
   <div class="table-responsive">
@@ -19,7 +20,7 @@
         <tr>
           <td><a href="{{ p.get_absolute_url }}">{{ p.name }}</a></td>
           <td>{{ p.category.name }}</td>
-          <td class="text-end">₹{{ p.price|floatformat:"2g" }}</td>
+          <td class="text-end">{{ p.price|rupees }}</td>
           <td class="text-end">{{ p.stock }}</td>
           <td>
             {% if p.status == "approved" %}<span class="badge text-bg-success">Live</span>

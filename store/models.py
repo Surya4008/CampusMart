@@ -1,15 +1,30 @@
 """Catalog models: categories and products (official + student listings)."""
 
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Case, Q, Value, When
+from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Cast, Coalesce
 from django.urls import reverse
 from django.utils.text import slugify
 
+from .money import rupees
 from .photos import MAX_PHOTOS, process_photo
+
+
+# The files in static/img/categories/, without ".svg". A new category whose slug
+# matches one gets that icon.
+CATEGORY_ICONS = [
+    "beauty", "books", "clothing", "dorm-essentials", "electronics", "furniture",
+    "health-wellness", "mobiles", "sports", "stationery",
+]
+
+
+def category_icon_choices():
+    return [(name, name.replace("-", " ").capitalize()) for name in CATEGORY_ICONS]
 
 
 def unique_slug(model, value, instance_pk=None, max_length=50):
@@ -35,6 +50,53 @@ def store_new_photo(field_file, product_name):
     return False
 
 
+def count_of(queryset, group_by):
+    """A subquery that counts `queryset` rows, 0 when there are none."""
+    counted = queryset.order_by().values(group_by).annotate(n=Count("pk")).values("n")
+    return Coalesce(Subquery(counted), 0)
+
+
+class CategoryQuerySet(models.QuerySet):
+    def active(self):
+        """Hiding a category hides its subcategories too."""
+        return self.filter(
+            Q(parent__isnull=True) | Q(parent__is_active=True), is_active=True
+        )
+
+    def grouped(self):
+        """Each category followed by its subcategories."""
+        return self.select_related("parent").order_by(
+            Coalesce("parent__name", "name"), F("parent").asc(nulls_first=True), "name"
+        )
+
+    def with_own_counts(self, products):
+        """Adds own_count: matching products, not counting subcategories."""
+        return self.annotate(own_count=count_of(
+            products.filter(category=OuterRef("pk")), "category"
+        ))
+
+    def tree(self):
+        """Active top categories that have live products, for menus.
+
+        Each has .subcategories (with live products) and .live_count, which
+        includes them. One query.
+        """
+        rows = list(
+            self.active().grouped().with_own_counts(Product.objects.public())
+        )
+        top = {c.pk: c for c in rows if c.parent_id is None}
+        for category in top.values():
+            category.live_count = category.own_count
+            category.subcategories = []
+        for child in rows:
+            if child.parent_id in top and child.own_count:
+                child.live_count = child.own_count
+                child.parent = top[child.parent_id]
+                child.parent.live_count += child.own_count
+                child.parent.subcategories.append(child)
+        return [c for c in top.values() if c.live_count]
+
+
 class Category(models.Model):
     name = models.CharField(max_length=60, unique=True)
     slug = models.SlugField(max_length=70, unique=True)
@@ -43,6 +105,21 @@ class Category(models.Model):
         help_text="Untick to hide it from menus, filters and the sell form. "
                   "Its products stay in the shop.",
     )
+    icon = models.CharField(
+        max_length=40, blank=True, choices=category_icon_choices
+    )
+    selling_rule = models.CharField(
+        max_length=300, blank=True,
+        help_text="Shown on the sell form when this category is chosen. "
+                  "Subcategories use their parent's rule unless they have one.",
+    )
+    parent = models.ForeignKey(
+        "self", related_name="children", on_delete=models.PROTECT,
+        null=True, blank=True, limit_choices_to={"parent__isnull": True},
+        help_text="Leave empty for a main category.",
+    )
+
+    objects = CategoryQuerySet.as_manager()
 
     class Meta:
         ordering = ["name"]
@@ -51,9 +128,38 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        super().clean()
+        if self.parent_id is None:
+            return
+        if self.pk and self.parent_id == self.pk:
+            raise ValidationError({"parent": "A category can't be its own parent."})
+        if self.parent.parent_id is not None:
+            raise ValidationError(
+                {"parent": f"{self.parent} is a subcategory, so it can't have its own."}
+            )
+        if self.pk and self.children.exists():
+            raise ValidationError(
+                {"parent": "This category has subcategories, so it can't become one."}
+            )
+
+    @property
+    def full_name(self):
+        return f"{self.parent.name} › {self.name}" if self.parent_id else self.name
+
+    @property
+    def shown_icon(self):
+        return self.icon or (self.parent.icon if self.parent_id else "")
+
+    @property
+    def rule(self):
+        return self.selling_rule or (self.parent.selling_rule if self.parent_id else "")
+
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = unique_slug(Category, self.name, self.pk, max_length=70)
+        if self._state.adding and not self.icon and self.slug in CATEGORY_ICONS:
+            self.icon = self.slug
         super().save(*args, **kwargs)
 
     def get_absolute_url(self):
@@ -90,6 +196,26 @@ class ProductQuerySet(models.QuerySet):
         """Featured products that can actually be bought."""
         return self.public().filter(is_featured=True, stock__gt=0)
 
+    def in_category(self, category):
+        """Products of a category and of its subcategories."""
+        return self.filter(Q(category=category) | Q(category__parent=category))
+
+    def for_cards(self, user):
+        """Everything product cards show, without extra queries per card."""
+        likes = Like.objects.filter(product=OuterRef("pk"))
+        liked = (
+            Exists(likes.filter(user=user)) if user.is_authenticated else Value(False)
+        )
+        return (
+            self.select_related("category__parent", "seller__student_profile")
+            .prefetch_related("photos")
+            .annotate(like_count=count_of(likes, "product"), liked=liked)
+        )
+
+    def suspicious_price(self):
+        """More than 90% off: the actual price may be made up."""
+        return self.filter(actual_price__gt=F("price") * 10)
+
     def matching(self, query="", category=None, condition=None, min_price=None,
                  max_price=None, in_stock=False):
         products = self
@@ -98,7 +224,7 @@ class ProductQuerySet(models.QuerySet):
                 Q(name__icontains=term) | Q(description__icontains=term)
             )
         if category:
-            products = products.filter(category=category)
+            products = products.in_category(category)
         if condition:
             products = products.filter(condition=condition)
         if min_price is not None:
@@ -110,9 +236,17 @@ class ProductQuerySet(models.QuerySet):
         return products
 
     def sorted_for_shop(self, sort=None):
-        """In-stock items first, then by price or newest (the default)."""
+        """In-stock items first, then by price, discount or newest (the default)."""
         sold_out_last = Case(When(stock__gt=0, then=Value(0)), default=Value(1))
-        fields = [self.SORT_FIELDS[sort]] if sort in self.SORT_FIELDS else []
+        if sort == "discount":
+            actual = Cast("actual_price", models.FloatField())
+            price = Cast("price", models.FloatField())
+            fields = [Case(
+                When(actual_price__gt=F("price"), then=(actual - price) / actual),
+                default=Value(0.0),
+            ).desc()]
+        else:
+            fields = [self.SORT_FIELDS[sort]] if sort in self.SORT_FIELDS else []
         return self.order_by(sold_out_last, *fields, "-created", "-pk")
 
 
@@ -146,7 +280,14 @@ class Product(models.Model):
     # Optional here for official store items; required on the student form.
     location = models.CharField(max_length=120, blank=True)
     condition = models.CharField(max_length=10, choices=Condition.choices)
+    # Empty on listings made before discounts existed.
+    actual_price = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="The original price or MRP.",
+    )
     price = models.DecimalField(
+        "current price",
         max_digits=10,
         decimal_places=2,
         validators=[MinValueValidator(Decimal("0.01"))],
@@ -173,9 +314,23 @@ class Product(models.Model):
     class Meta:
         ordering = ["-created"]
         indexes = [models.Index(fields=["status", "available", "-created"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(actual_price__isnull=True) | Q(actual_price__gte=F("price")),
+                name="actual_price_not_below_price",
+            )
+        ]
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        if self.actual_price and self.price and self.actual_price < self.price:
+            raise ValidationError({
+                "price": "The current price can't be more than the actual price "
+                         f"({rupees(self.actual_price)})."
+            })
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -226,6 +381,27 @@ class Product(models.Model):
     def gallery(self):
         """Everything to show on the product page; each item has an .image."""
         return list(self.photos.all()) or ([self] if self.image else [])
+
+    # Price ----------------------------------------------------------------
+    @property
+    def discount_percent(self):
+        """Whole percent off, rounded down. 0 means there is nothing to show."""
+        if not self.actual_price or self.actual_price <= self.price:
+            return 0
+        percent = (self.actual_price - self.price) * 100 / self.actual_price
+        return int(percent.to_integral_value(ROUND_FLOOR))
+
+    @property
+    def has_suspicious_price(self):
+        return bool(self.actual_price and self.actual_price > self.price * 10)
+
+    # Likes ----------------------------------------------------------------
+    def toggle_like(self, user):
+        """Like or unlike. Returns whether the user likes it now."""
+        if self.likes.filter(user=user).delete()[0]:
+            return False
+        self.likes.get_or_create(user=user)
+        return True
 
     # Convenience flags used by templates and admin ------------------------
     @property
@@ -283,3 +459,57 @@ class ProductImage(models.Model):
     def save(self, *args, **kwargs):
         store_new_photo(self.image, self.product.name)
         super().save(*args, **kwargs)
+
+
+class Like(models.Model):
+    """Only the number of likes is ever shown, never who they are from."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="likes", on_delete=models.CASCADE
+    )
+    product = models.ForeignKey(Product, related_name="likes", on_delete=models.CASCADE)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "product"], name="one_like_per_student"
+            )
+        ]
+
+    def __str__(self):
+        return f"Like #{self.pk}"
+
+
+class Report(models.Model):
+    """A student telling the admins about a listing that breaks the rules."""
+
+    class Reason(models.TextChoices):
+        MEDICINE = "medicine", "Prohibited item: medicine"
+        PROHIBITED = "prohibited", "Prohibited item: something else"
+        MISLEADING = "misleading", "Wrong or misleading details"
+        SCAM = "scam", "Scam or fraud"
+        OTHER = "other", "Something else"
+
+    product = models.ForeignKey(
+        Product, related_name="reports", on_delete=models.CASCADE
+    )
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="reports", on_delete=models.CASCADE
+    )
+    reason = models.CharField(max_length=12, choices=Reason.choices)
+    details = models.TextField("more details", max_length=1000, blank=True)
+    resolved = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "reporter"], name="one_report_per_student"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.product}: {self.get_reason_display()}"

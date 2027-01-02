@@ -134,7 +134,8 @@ class PhotoSizeTests(TestCase):
         self.client.force_login(make_user())
         data = {
             "category": make_category().pk, "name": "Lamp", "condition": "good",
-            "description": "Works", "location": "Hostel B", "price": "10", "stock": 1,
+            "description": "Works", "location": "Hostel B", "actual_price": "10",
+            "price": "10", "stock": 1,
         }
         url = reverse("seller:product_create")
         # The review message belongs after submitting, not on the empty form.

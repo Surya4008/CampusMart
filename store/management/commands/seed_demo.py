@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 from store.models import Category, Product
 
 CATALOG = {
-    "Textbooks": [
+    "Books": [
         ("Engineering Mathematics Vol. 1", 450, "Covers calculus, ODEs and linear algebra."),
         ("Data Structures Using C", 380, "Classic DS textbook with solved examples."),
         ("Organic Chemistry Made Simple", 520, "Reaction mechanisms with diagrams."),
@@ -43,7 +43,7 @@ CATALOG = {
         ("Engineering Drawing Kit", 540, "Mini drafter, compass and scales."),
         ("Gel Pen Set (10 colours)", 120, "Smooth 0.5mm tips."),
     ],
-    "Sports & Fitness": [
+    "Sports": [
         ("Badminton Racket Pair", 1199, "Lightweight aluminium frame."),
         ("Yoga Mat 6mm", 599, "Anti-slip, with carry strap."),
         ("Football Size 5", 749, "Machine stitched, all-weather."),
@@ -58,13 +58,13 @@ SELLER_NAMES = {"demo_seller": ("Asha", "Rao"), "demo_seller2": ("Kiran", "Patel
 
 STUDENT_LISTINGS = [
     # (username: internal, buyers see the name from SELLER_NAMES; product, category, price, status, description)
-    ("demo_seller", "Used Physics Textbook (HC Verma)", "Textbooks", 300, "approved",
+    ("demo_seller", "Used Physics Textbook (HC Verma)", "Books", 300, "approved",
      "Both volumes, light pencil marks."),
     ("demo_seller", "Second-hand Study Table", "Dorm Essentials", 1200, "approved",
      "Sturdy wooden table, pick up from hostel block B."),
     ("demo_seller", "Graphing Calculator", "Electronics", 2500, "pending",
      "Works perfectly, includes batteries."),
-    ("demo_seller2", "Cycle (Gearless)", "Sports & Fitness", 2800, "approved",
+    ("demo_seller2", "Cycle (Gearless)", "Sports", 2800, "approved",
      "Two years old, new tyres."),
     ("demo_seller2", "Mini Fridge", "Dorm Essentials", 4500, "rejected",
      "50L mini fridge."),

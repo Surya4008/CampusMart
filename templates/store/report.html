@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Report a listing{% endblock %}
+{% block content %}
+<div class="container mt-4" style="max-width:560px">
+  <h1 class="h3 fw-bold mb-3">Report a listing</h1>
+  <p>You are reporting <a href="{{ product.get_absolute_url }}">{{ product.name }}</a>. Only the admins see your report, not the seller.</p>
+  <div class="card shadow-sm"><div class="card-body">
+    <form method="post">{% csrf_token %}
+      {% include "includes/form_fields.html" %}
+      <button class="btn btn-primary" type="submit">Send report</button>
+      <a class="btn btn-outline-secondary" href="{{ product.get_absolute_url }}">Cancel</a>
+    </form>
+  </div></div>
+</div>
+{% endblock %}

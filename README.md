@@ -1,7 +1,7 @@
 # CampusMart
 
 A marketplace where verified college students buy and sell new or second-hand
-textbooks, gadgets and dorm essentials. Official items come from the
+books, gadgets and dorm essentials. Official items come from the
 **CampusMart Store**; student listings go through admin moderation before
 they appear.
 
@@ -24,7 +24,7 @@ Open http://127.0.0.1:8000/ and the admin at http://127.0.0.1:8000/admin/.
 ## Run the tests
 
 ```bash
-python manage.py test            # 342 tests
+python manage.py test            # 409 tests
 ```
 
 ## Project layout
@@ -71,6 +71,17 @@ python manage.py test            # 342 tests
 * A listing has 1 to 5 photos (`ProductImage`); the first is the cover, and
   `Product.image` is a copy of it. Every upload becomes a 1000×1000 JPEG without
   EXIF or GPS data (`store/photos.py`).
+* A category's `selling_rule` is shown on the sell form and on the product page in
+  the admin. Medicines are never allowed.
+* Students report listings from the product page; see *Admin → Reports*.
+* `actual_price` is the original price, `price` the selling price. Products more
+  than 90% off are marked in the admin (filter *price check*).
+* Categories have one level of subcategories (`parent`). A parent's page and
+  counts include them. The Categories menu lists only categories with live products.
+* Students can like products; only the number of likes is public.
+* Category icons are the SVG files in `static/img/categories/`, chosen in the
+  admin. To add one, save the file there and add its name to `CATEGORY_ICONS` in
+  `store/models.py`.
 * Sellers can only edit/delete their own listings (404 otherwise) and cannot
   buy their own items.
 
@@ -95,6 +106,8 @@ See `.env.example`. Important values:
 * `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `ALLOWED_HOSTS`
 * `CSRF_TRUSTED_ORIGINS=https://campusmart.example.edu`: required behind
   HTTPS/Caddy, otherwise every form POST returns 403.
+* `SITE_URL`: the public address, e.g. `https://campusmart-india.vercel.app`, used in
+  shared links and link previews.
 * `CAMPUSMART_CONTACT_EMAIL`: public contact address. Blank hides every e-mail link.
 * `DB_ENGINE` (`sqlite`, `mysql`, `postgresql`) and `DB_NAME`, `DB_USER`,
   `DB_PASSWORD`, `DB_HOST`, `DB_PORT`. For MariaDB/MySQL install with

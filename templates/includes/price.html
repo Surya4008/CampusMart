@@ -1,0 +1,6 @@
+{% load store_tags %}{% with off=product.discount_percent %}<div class="cm-price-line{% if large %} cm-price-line-lg{% endif %}">
+  {% if off %}<span class="visually-hidden">Original price {{ product.actual_price|rupees }}, now {{ product.price|rupees }}, {{ off }}% off</span>{% endif %}
+  <span class="cm-price"{% if off %} aria-hidden="true"{% endif %}>{{ product.price|rupees }}</span>
+  {% if off %}<del class="cm-actual" aria-hidden="true">{{ product.actual_price|rupees }}</del>
+  <span class="cm-discount" aria-hidden="true">{{ off }}% off</span>{% endif %}
+</div>{% endwith %}

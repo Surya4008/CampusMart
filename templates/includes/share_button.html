@@ -1,0 +1,2 @@
+{# Without JavaScript this is an ordinary WhatsApp link. #}
+<a class="cm-action{% if wide %} btn btn-outline-secondary{% endif %}" href="{{ whatsapp }}" target="_blank" rel="noopener" aria-label="Share {{ product.name }}" data-share data-url="{{ url }}" data-title="{{ product.name }}" data-text="{{ text }}" data-telegram="{{ telegram }}"><i class="bi bi-share" aria-hidden="true"></i>{% if wide %} Share{% endif %}</a>

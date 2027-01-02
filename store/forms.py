@@ -1,8 +1,9 @@
 from django import forms
 from django.db import transaction
 from django.db.models import Q
+from django.utils.html import format_html_join
 
-from .models import Category, Product
+from .models import Category, Product, Report
 from .photos import MAX_PHOTO_BYTES, MAX_PHOTOS, process_photo
 
 ACCEPT = "image/jpeg,image/png,image/webp,image/gif"
@@ -51,6 +52,16 @@ class MultiplePhotoField(PhotoField):
         return cleaned
 
 
+class CategoryField(forms.ModelChoiceField):
+    """Shows subcategories as "Electronics › Laptops"."""
+
+    def __init__(self, queryset, **kwargs):
+        super().__init__(queryset.grouped(), **kwargs)
+
+    def label_from_instance(self, category):
+        return category.full_name
+
+
 class ProductForm(forms.ModelForm):
     """Form students use to list an item. Status fields are never exposed.
 
@@ -59,12 +70,13 @@ class ProductForm(forms.ModelForm):
     templates/seller/_photo_fields.html.
     """
 
+    category = CategoryField(Category.objects.all(), empty_label="Choose a category")
     photos = MultiplePhotoField(required=False, label="Add photos")
 
     class Meta:
         model = Product
         fields = ["category", "name", "condition", "description", "location",
-                  "price", "stock"]
+                  "actual_price", "price", "stock"]
         widgets = {
             "description": forms.Textarea(attrs={"rows": 5}),
             "location": forms.TextInput(
@@ -73,19 +85,29 @@ class ProductForm(forms.ModelForm):
         }
         help_texts = {
             "location": "Where buyers can collect the item. Everyone can see this, "
-                        "so leave out your room number."
+                        "so leave out your room number.",
+            "actual_price": "The original price or MRP. If there is no discount, "
+                            "enter the same amount as the current price.",
+            "price": "What the buyer pays.",
         }
-        labels = {"price": "Price (₹)", "stock": "Quantity available"}
+        labels = {"actual_price": "Actual price (₹)", "price": "Current price (₹)",
+                  "stock": "Quantity available"}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for name in ("description", "location"):
+        for name in ("description", "location", "actual_price"):
             self.fields[name].required = True
         # A listing may keep a category that was deactivated after it was made.
+        active = Category.objects.active().values("pk")
         self.fields["category"].queryset = Category.objects.filter(
-            Q(is_active=True) | Q(pk=self.instance.category_id)
+            Q(pk__in=active) | Q(pk=self.instance.category_id)
+        ).grouped()
+        # static/js/category-rules.js shows only the chosen category's rule.
+        self.fields["category"].help_text = format_html_join(
+            "", '<span class="cm-rule" data-rule-for="{}"><strong>{}:</strong> {}</span>',
+            [(c.pk, c.full_name, c.rule)
+             for c in self.fields["category"].queryset if c.rule],
         )
-        self.fields["category"].empty_label = "Choose a category"
         self.saved_photos = []
         if self.instance.pk:
             self.instance.adopt_cover()
@@ -151,6 +173,23 @@ class ProductForm(forms.ModelForm):
         return product
 
 
+class ReportForm(forms.ModelForm):
+    class Meta:
+        model = Report
+        fields = ["reason", "details"]
+        widgets = {"details": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _add_bootstrap_classes(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("reason") == Report.Reason.OTHER and not cleaned.get("details"):
+            self.add_error("details", "Tell us what is wrong.")
+        return cleaned
+
+
 class ProductFilterForm(forms.Form):
     """GET parameters shared by the shop, category and search pages."""
 
@@ -158,12 +197,13 @@ class ProductFilterForm(forms.Form):
         ("", "Newest first"),
         ("price_asc", "Price: low to high"),
         ("price_desc", "Price: high to low"),
+        ("discount", "Biggest discount"),
     ]
 
     q = forms.CharField(max_length=100, required=False, widget=forms.HiddenInput)
     sort = forms.ChoiceField(choices=SORT_CHOICES, required=False, label="Sort by")
-    category = forms.ModelChoiceField(
-        Category.objects.filter(is_active=True), to_field_name="slug",
+    category = CategoryField(
+        Category.objects.active(), to_field_name="slug",
         required=False, empty_label="All categories",
     )
     condition = forms.ChoiceField(

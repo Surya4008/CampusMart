@@ -1,18 +1,12 @@
 from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from store.http import safe_next, wants_json
 from store.models import Product
 
 from .cart import Cart
-
-
-def _wants_json(request):
-    return request.headers.get("x-requested-with") == "XMLHttpRequest" or (
-        "application/json" in request.headers.get("accept", "")
-    )
 
 
 def _parse_quantity(value, default=1):
@@ -22,17 +16,8 @@ def _parse_quantity(value, default=1):
         return default
 
 
-def _back(request, fallback="cart:detail"):
-    nxt = request.POST.get("next") or request.GET.get("next")
-    if nxt and url_has_allowed_host_and_scheme(
-        nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-    ):
-        return redirect(nxt)
-    return redirect(fallback)
-
-
 def _respond(request, cart, message, level=messages.SUCCESS, ok=True):
-    if _wants_json(request):
+    if wants_json(request):
         return JsonResponse(
             {
                 "ok": ok,
@@ -43,7 +28,7 @@ def _respond(request, cart, message, level=messages.SUCCESS, ok=True):
             status=200 if ok else 400,
         )
     messages.add_message(request, level, message)
-    return _back(request)
+    return redirect(safe_next(request) or "cart:detail")
 
 
 def cart_detail(request):

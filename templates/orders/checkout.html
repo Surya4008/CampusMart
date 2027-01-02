@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load store_tags %}
 {% block title %}Checkout{% endblock %}
 {% block content %}
 <div class="container mt-4">
@@ -18,11 +19,11 @@
         <h2 class="h5 mb-3">Order summary</h2>
         <ul class="list-unstyled">
           {% for item in items %}
-            <li class="d-flex justify-content-between mb-2"><span>{{ item.product.name }} × {{ item.quantity }}</span><span>₹{{ item.total|floatformat:"2g" }}</span></li>
+            <li class="d-flex justify-content-between mb-2"><span>{{ item.product.name }} × {{ item.quantity }}</span><span>{{ item.total|rupees }}</span></li>
           {% endfor %}
         </ul>
         <hr>
-        <div class="d-flex justify-content-between fw-bold fs-5"><span>Total</span><span>₹{{ cart_total|floatformat:"2g" }}</span></div>
+        <div class="d-flex justify-content-between fw-bold fs-5"><span>Total</span><span>{{ cart_total|rupees }}</span></div>
         <p class="small text-muted mt-2 mb-0">Payment is arranged on delivery for now. Online UPI payment is on the roadmap.</p>
       </div></div>
     </div>

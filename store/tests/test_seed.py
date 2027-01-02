@@ -17,7 +17,10 @@ def seed(*args):
 class SeedCommandTests(TestCase):
     def test_creates_categories_and_products(self):
         seed("--no-images")
-        self.assertEqual(Category.objects.count(), len(CATALOG))
+        # The migrations already made the four without demo products.
+        main = Category.objects.filter(parent=None)
+        self.assertEqual(main.count(), len(CATALOG) + 4)
+        self.assertFalse(main.filter(icon="").exists())
         official = sum(len(v) for v in CATALOG.values())
         self.assertEqual(Product.objects.official().count(), official)
         self.assertEqual(Product.objects.student_listings().count(),

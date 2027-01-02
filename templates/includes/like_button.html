@@ -1,0 +1,15 @@
+{% load store_tags %}
+{# Needs product.liked and product.like_count, see ProductQuerySet.for_cards. #}
+{% with n=product.like_count %}
+{% if product|sold_by:user %}
+{% if n %}<span class="cm-action{% if wide %} btn btn-outline-secondary disabled{% endif %}"><i class="bi bi-heart-fill" aria-hidden="true"></i> {{ n }}<span class="visually-hidden"> like{{ n|pluralize }}</span></span>{% endif %}
+{% else %}
+<form method="post" action="{% url 'store:like' product.pk %}" class="js-like">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button type="submit" class="cm-action{% if wide %} btn btn-outline-secondary{% endif %}" aria-pressed="{{ product.liked|yesno:'true,false' }}" aria-label="Like {{ product.name }}{% if n %}, {{ n }} like{{ n|pluralize }}{% endif %}" data-name="{{ product.name }}">
+    <i class="bi {% if product.liked %}bi-heart-fill{% else %}bi-heart{% endif %}" aria-hidden="true"></i>{% if wide %} Like{% endif %}
+    <span data-like-count{% if not n %} hidden{% endif %}>{{ n }}</span>
+  </button>
+</form>
+{% endif %}
+{% endwith %}

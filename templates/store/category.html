@@ -4,9 +4,17 @@
 <div class="container mt-4">
   <nav aria-label="breadcrumb"><ol class="breadcrumb">
     <li class="breadcrumb-item"><a href="{% url 'store:home' %}">Home</a></li>
+    {% if category.parent %}<li class="breadcrumb-item"><a href="{{ main.get_absolute_url }}">{{ main.name }}</a></li>{% endif %}
     <li class="breadcrumb-item active" aria-current="page">{{ category.name }}</li>
   </ol></nav>
-  <h1 class="h3 fw-bold mb-3">{{ category.name }}</h1>
+  <h1 class="h3 fw-bold mb-3 d-flex align-items-center gap-2">{% include "includes/category_icon.html" %}{{ category.name }}</h1>
+  {% if chips %}
+  <nav class="cm-category-strip d-flex gap-2 overflow-auto pb-2 mb-3" aria-label="{{ main.name }} subcategories">
+    <a class="btn btn-outline-primary rounded-pill text-nowrap{% if category == main %} active{% endif %}"{% if category == main %} aria-current="page"{% endif %} href="{{ main.get_absolute_url }}">All {{ main.name }}</a>
+    {% for c in chips %}<a class="btn btn-outline-primary rounded-pill text-nowrap{% if category == c %} active{% endif %}"{% if category == c %} aria-current="page"{% endif %} href="{{ c.get_absolute_url }}">{{ c.name }} ({{ c.own_count }})</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
   {% include "store/_browse.html" with empty_text="No items here match." %}
 </div>
 {% endblock %}
